@@ -50,7 +50,12 @@ def scrubber(redact_file):
 
 def dump_tools(hermes_dir):
     code = "import json,model_tools;print('@@'+json.dumps(model_tools.get_tool_definitions(quiet_mode=True)))"
-    out = subprocess.run([str(Path(hermes_dir) / ".venv/bin/python"), "-c", code], cwd=hermes_dir, capture_output=True, text=True, timeout=120).stdout
+    try:
+        out = subprocess.run([str(Path(hermes_dir) / ".venv/bin/python"), "-c", code], cwd=hermes_dir, capture_output=True, text=True, timeout=120).stdout
+    except FileNotFoundError:
+        sys.exit("could not dump the tool schemas: the Hermes venv Python is missing; pass --tools-json instead")
+    except subprocess.TimeoutExpired:
+        sys.exit("could not dump the tool schemas: the Hermes venv Python timed out; pass --tools-json instead")
     line = next((l for l in out.splitlines() if l.startswith("@@")), None)
     if not line:
         sys.exit("could not dump the tool schemas from the Hermes checkout; pass --tools-json instead")
