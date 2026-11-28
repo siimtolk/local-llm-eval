@@ -77,7 +77,8 @@ http_url = ""                       # POST {"chatId": chat_id, "message": text}
 poll_url = ""                       # POST {"chatId", "question", "options", "selectableCount"} -> {"messageId"}
 chat_id = ""
 token_file = ""                     # optional: file holding the bridge bearer token (sent as Authorization: Bearer);
-                                    # empty + a localhost bridge: <hermes home>/whatsapp/session/.bridge-token, found from paths.store
+                                    # empty: a localhost bridge uses the Hermes gateway's whatsapp/session/.bridge-token
+                                    # (in $HERMES_HOME, paths.store's home, ../hermes-config or ~/.hermes)
 command = ""                        # alternative: a shell command that gets the message on stdin
 short_links = false                 # shorten links (is.gd / TinyURL) for chats that show raw URLs
 
