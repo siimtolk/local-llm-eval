@@ -113,7 +113,8 @@ class TokenTest(unittest.TestCase):
                 mock.patch.object(notify, "default_token_file", lambda url: Path(d)), \
                 self.assertRaises(urllib.error.HTTPError) as e:
             notify.post_json(self.url, {})  # reading a directory raises OSError
-            self.assertEqual(e.exception.code, 401)
+        self.assertEqual(e.exception.code, 401)
+        e.exception.close()
 
     def test_unreadable(self):
         with self.cfg("/nonexistent/tok"), self.assertRaises(OSError) as e:
