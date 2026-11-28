@@ -377,6 +377,11 @@ def main():
     if not (repo / "_config.yml").exists():
         sys.exit("[board] blog_repo is not set in local.toml (the blog repo checkout)")
     target = repo / "_data" / "results.json"
+    if args.publish:  # the board is committed on the checkout's branch: on a feature branch it would never reach the site
+        branch = subprocess.run(["git", "-C", str(repo), "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
+        if branch != "main":
+            sys.exit(f"WARNING: {repo} is on branch {branch or '(detached)'}, not main: board not written or published; "
+                     "switch it back to main and rerun tools/live_board.py --publish")
     target.parent.mkdir(exist_ok=True)
     old = json.loads(target.read_text()) if target.exists() else None
     problems = check(data, old)
