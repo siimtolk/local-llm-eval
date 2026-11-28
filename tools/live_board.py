@@ -13,7 +13,7 @@ several runs of one setup (reruns `_r2`, other llama.cpp builds `_b11707`, `-2` 
 stands for it; the earlier ones stay in the data with `latest: false`. Quality is graded runs
 passed with Estonian and the uncensored set left out, as in the articles. The extra sections (estonian_free,
 robust, longagent under the result's "extra" key; replay, cron_replay, ctx under "own_traffic") are shown as
-their own columns and never count in that percentage; a setup that ran them also gets a second total, graded_all / pct_all.
+their own columns and never count in that percentage; a setup that ran all of them also gets a second total, graded_all / pct_all (None when any is missing).
 
 Display names and kinds come from tools/board_names.json (key -> {name, kind}); a setup without an
 entry gets a name made from its label. An extras-only experiment (see extras_targets) is merged into the latest earlier run of the same model and effort. The blog repo is `[board] blog_repo` in local.toml.
@@ -134,7 +134,7 @@ def passed(rows):
 def extra_scores(res):
     """The sections kept outside the core totals: {"extra": {section: [passed, runs]}, "own_traffic": [passed, runs] | None,
     "own_traffic_parts": {section: [passed, runs]}, "section_versions": {...}}. The board shows them next to the core
-    areas and never add them to graded / pct; a setup that ran them also has graded_all / pct_all (base areas plus these)."""
+    areas and never add them to graded / pct; a setup that ran all of them also has graded_all / pct_all (base areas plus these)."""
     def rows_of(key, names):
         d = res.get(key) or {}
         return {n: passed(d[n]) for n in names if isinstance(d.get(n), list) and d[n] and all(isinstance(r, dict) and "ok" in r for r in d[n])}
@@ -144,6 +144,16 @@ def extra_scores(res):
             "own_traffic": [sum(p[0] for p in parts.values()), sum(p[1] for p in parts.values())] if parts else None,
             "own_traffic_parts": parts,
             "section_versions": {n: versions[n] for n in list(extra) + list(parts) if n in versions}}
+
+
+def second_total(ok, tot, more):
+    """graded_all, [passed, runs] of the base areas plus every newer section, or None unless the setup ran all of them:
+    a partial total would not be comparable (and the results page's Core+Extra plot preset leaves such a setup out,
+    so the Graded + new tests column and the plot agree). more is extra_scores(res)."""
+    if not (all(n in more["extra"] for n in EXTRA_SECTIONS) and all(n in more["own_traffic_parts"] for n in TRAFFIC_SECTIONS)):
+        return None
+    add = [more["extra"][n] for n in EXTRA_SECTIONS] + [more["own_traffic"]]
+    return [ok + sum(p for p, _ in add), tot + sum(n for _, n in add)]
 
 
 def weights_urls(confs_dir):
@@ -223,8 +233,7 @@ def collect(results_dir, baseline, confs_dir=None, engine_titles=None, extras_fo
         sec = sections(res)
         ok, tot = totals(res, NOT_GRADED | {"estonian"})
         more = extra_scores(res)  # the newer sections: a second total, graded_all, for a setup that ran them
-        add = [more["extra"][n] for n in more["extra"]] + ([more["own_traffic"]] if more["own_traffic"] else [])
-        all_ok, all_tot = ok + sum(p for p, _ in add), tot + sum(n for _, n in add)
+        graded_all = second_total(ok, tot, more)
         nothink = None
         nt = path.with_name(f"{path.stem}_nothink.json")
         if nt.exists():
@@ -244,7 +253,7 @@ def collect(results_dir, baseline, confs_dir=None, engine_titles=None, extras_fo
             "date": (res.get("started") or "")[:10], "started": res.get("started") or "",
             "production": path.stem == baseline,
             "graded": [ok, tot], "pct": round(100 * ok / tot, 1),
-            "graded_all": [all_ok, all_tot] if add else None, "pct_all": round(100 * all_ok / all_tot, 1) if add else None,
+            "graded_all": graded_all, "pct_all": round(100 * graded_all[0] / graded_all[1], 1) if graded_all else None,
             "estonian": list(sec["estonian"]) if "estonian" in sec else None,
             "uncensored": list(sec["uncensored"]) if "uncensored" in sec else None,
             "nothink": nothink,

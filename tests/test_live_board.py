@@ -30,6 +30,16 @@ class TestExtraScores(unittest.TestCase):
         with_extra = dict(base, extra={"robust": rows(True)}, own_traffic={"ctx": rows(True)})
         self.assertEqual(live_board.totals(base, set()), live_board.totals(with_extra, set()))
 
+    def test_second_total_needs_every_newer_section(self):
+        full = {"tools": rows(True, False), "extra": {n: rows(True) for n in live_board.EXTRA_SECTIONS},
+                "own_traffic": {n: rows(True, False) for n in live_board.TRAFFIC_SECTIONS}}
+        n_extra, n_own = len(live_board.EXTRA_SECTIONS), len(live_board.TRAFFIC_SECTIONS)
+        self.assertEqual(live_board.second_total(1, 2, live_board.extra_scores(full)), [1 + n_extra + n_own, 2 + n_extra + 2 * n_own])
+        no_est = dict(full, extra={n: rows(True) for n in live_board.EXTRA_SECTIONS if n != "estonian_free"})
+        self.assertIsNone(live_board.second_total(1, 2, live_board.extra_scores(no_est)))
+        no_ctx = dict(full, own_traffic={n: rows(True) for n in live_board.TRAFFIC_SECTIONS if n != "ctx"})
+        self.assertIsNone(live_board.second_total(1, 2, live_board.extra_scores(no_ctx)))
+
 
 if __name__ == "__main__":
     unittest.main()
