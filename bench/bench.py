@@ -45,6 +45,27 @@ def load_sections(path):
     return module
 
 
+def load_results(path):
+    """Return the prior results stored at `path` (a `<label>.json` from an earlier run of the same
+    label), or {} when there is none. A half-written or otherwise unparseable file is moved aside to
+    `<label>.json.corrupt` and the run starts fresh, so a torn result file cannot crash a bench run
+    with a JSONDecodeError traceback."""
+    path = Path(path)
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text())
+    except ValueError as e:  # JSONDecodeError and a torn UTF-8 mid-write (UnicodeDecodeError)
+        bad = path.with_name(path.name + ".corrupt")
+        try:
+            path.rename(bad)
+        except OSError:  # the run must still survive even if the move fails
+            pass
+        print(f"warning: results file {path} is not valid JSON ({type(e).__name__}: {e}); "
+              f"moved it aside to {bad} and starting fresh", flush=True)
+        return {}
+
+
 # Row fields that quote a prompt or an answer. Sections a cases file lists in PRIVATE are built from
 # real traffic; their rows are stored without these, so result files (which are tracked) hold scores only.
 QUOTING = ("answer", "calls", "error", "text", "reply", "detail")
@@ -190,7 +211,7 @@ def main():
     client = Client(args.base_url, Path(args.api_key_file).read_text().strip(), args.temperature, extra)
     only, t0 = (args.only or "speed," + ",".join(sections)).split(","), time.time()
     out = Path(args.results_dir) / f"{args.label}.json"
-    res = json.loads(out.read_text()) if out.exists() else {}
+    res = load_results(out)
     res.update({"label": args.label, "reps": args.reps, "temperature": args.temperature, "request_extra": extra})
     res.setdefault("started", time.strftime("%F %T"))
     if hasattr(modules[0], "SUITE"):  # a run of extra sections alone must not relabel the core suite of this file
