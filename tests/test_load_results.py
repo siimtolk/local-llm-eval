@@ -7,7 +7,6 @@ run starts fresh instead of dying with a traceback. Written in unittest style so
 Run from the repo root:
     python3 -m unittest tests.test_load_results -q
 """
-import atexit
 import json
 import shutil
 import sys
