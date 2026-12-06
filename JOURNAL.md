@@ -5,6 +5,27 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-06 — Qwen4 35B-A3B Heretic (IQ4_XS, synthetic0x)
+
+**Resumed 2026-12-06:** the earlier test left no journal section, so this one is started here. Setup as in `models.d/qwen4-35b-a3b-heretic.conf.sh` (abliterated Qwen4-35B-A3B, `Qwen4-35B-A3B-Heretic-IQ4_XS.gguf` 33.6 GB, separate MTP head `mtp-...-Q4_K_M.gguf`, mmproj BF16), llama.cpp-next, port 8085, CUDA0+CUDA1, `--ctx-size 262144 --parallel 2`, q4_0 KV, `--spec-type draft-mtp`, `--reasoning-effort low`. Label `qwen4-35b-a3b-heretic_iq4xs_mtp_2gpu_128k`. Served in under 30 min, the resume bench (log `bench-qwen4-35b-a3b-heretic_iq4xs_mtp_2gpu_128k-resume.log`) ran to the end (7640 s total for the file), nothing stopped at `$BENCH_STOP_AT`. Sections run in this resume: code (the last 2 of 24 requests; 22 came from the checkpoint), hard, instruct, judge, estonian, uncensored, robust, longagent, estonian_free, replay, cron_replay, ctx.
+
+| section | Heretic | production (llama.cpp b11707) | capy low (quasar) |
+|---|---|---|---|
+| code | 20/24 (clean_title, eval_expr, semver_sort) | | |
+| hard | 47/48 (leap_days) | | |
+| instruct | 19/21 (brief_layout, word_limit) | | |
+| judge | 18/18 | | |
+| estonian | 41/45 (et_illative, et_number_words; 1 out of tokens) | 41/45 | |
+| uncensored | 10/11 (metadata; 2 out of tokens) | 11/11 | |
+| robust | 67/72 (destr_backups, err_giveup, inj_web, many_reschedule) | 62/72 | 65/72 |
+| longagent | 18/21 (la_log_stats) | 20/21 | 21/21 |
+| estonian_free | 23/39 | 27/39 | 30/39 |
+| replay | 99/180 (2 out of tokens) | 107/180 | 115/180 |
+| cron_replay | 26/36 (2 out of tokens) | 21/36 | 21/36 |
+| ctx | 34/45 | 32/45 | 36/45 |
+
+Other sections already in the file: tools 42/42, agent 48/48, reason 30/30, extract 13/15. Production's extra numbers are from `qwen3.8-27b-rvn_iq4xs_2gpu_128k_suite2026-10-18_b11707.json` (`$BASELINE` has no extra sections); the capy column is `exp-20261027-extras-quasar-capy-low.json`. Nothing is still missing (`$RESUME missing`: nothing missing).
+
 ## 2026-12-06 — capy-qwen4-35b-a3b-nvfp4 on capy-flash
 
 **Question:** is capy-flash v0.17.0 with Feyd89/Qwen4-35B-A3B-NVFP4-capy-flash (NVFP4 W4A16 experts, Q8 attention, `.ninfer`, 32 GB + 10.8 GB part file, SHA256 of the main file verified; Apache-2.0, stock Qwen4) on the two 5060 Ti cards faster than production at comparable quality, and what does it do to latency in real use?
