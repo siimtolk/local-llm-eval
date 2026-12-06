@@ -203,7 +203,7 @@ def ready_queue(data, left, exps=None, jobs=(), runs=None):
     runs = resume.queued() if runs is None else runs
     res = [(-max(int(runs[l].get("priority", 0)) for l in labels), min(runs[l].get("created", "") for l in labels), "resume", first)
            for first, labels in resume_groups(runs).items()
-           if not any(runs[l].get("running") for l in labels) and weights_ready(runs[first]) and fits(runs[first])]
+           if not any(runs[l].get("running") or resume.waiting(runs[l]) for l in labels) and weights_ready(runs[first]) and fits(runs[first])]
     return sorted(models + exp + res + list(jobs))
 
 

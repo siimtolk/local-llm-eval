@@ -32,7 +32,7 @@ import re
 import shlex
 import sys
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import config
@@ -42,6 +42,7 @@ CASE_FILES = ("cases.py", "cases_v2.py", "cases_private.py")
 NOTHINK = ("tools", "extract", "instruct", "judge", "estonian")  # bench/NIGHTLY.md step 6, thinking off
 LABEL = re.compile(r"[a-z0-9][a-z0-9._-]{1,150}")
 MAX_STALLED = 3
+RETRY_AFTER = timedelta(hours=1)  # after a run without progress, the entry waits this long before the next try
 PRIORITY = 1  # like `candidates.py add`: before judge picks (0)
 
 
@@ -132,6 +133,7 @@ def add(label, sections=None, model=None, priority=PRIORITY, backend=None, sourc
         e = data["runs"].get(label) or {"created": now(), "stalled": 0, "tries": 0}
         e.update(label=label, kind=kind, model=model or e.get("model") or guess, sections=sections,
                  priority=int(priority), backend=backend or e.get("backend") or "", source=source, updated=now())
+        e.pop("not_before", None)  # queued (again) by hand or by a new test: may run at once
         # sections the label already has (a grader change): done after one run (finish), not when they appear
         e["rerun"] = not set(sections) & set(missing(label))
         e["rerun_cases"] = list(rerun_cases or []) if e["rerun"] else []
@@ -165,6 +167,12 @@ def scan(results, since_ts, kind, key, model, backend="", priority=PRIORITY):
     return out
 
 
+def waiting(e, at=None):
+    """An entry held back after a run without progress (RETRY_AFTER)."""
+    nb = e.get("not_before")
+    return bool(nb) and datetime.fromisoformat(nb) > (at or datetime.now(timezone.utc))
+
+
 def queued():
     with store(readonly=True) as data:
         return {k: dict(v) for k, v in data["runs"].items()}
@@ -194,6 +202,8 @@ def finish(label, before):
             return "done", f"{label}: complete"
         progress = len(left) < len(before[0]) or cp > before[1]
         e["stalled"] = 0 if progress else e.get("stalled", 0) + 1
+        if not progress:  # e.g. the network was down: a background run would otherwise use up every try in minutes
+            e["not_before"] = (datetime.now(timezone.utc) + RETRY_AFTER).isoformat(timespec="seconds")
         e.update(sections=left, updated=now())
         if e["stalled"] >= MAX_STALLED:
             del data["runs"][label]

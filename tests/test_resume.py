@@ -168,6 +168,15 @@ class ResumeTest(Base):
         self.assertFalse(resume.queued()[MAIN + "_nothink"]["rerun"])
         self.assertEqual(resume.queued()[MAIN + "_nothink"]["rerun_cases"], [])
 
+    def test_a_run_without_progress_waits_before_the_next_try(self):
+        resume.add(MAIN)
+        before = (resume.missing(MAIN), 0)
+        self.assertEqual(resume.finish(MAIN, before)[0], "queued")
+        e = resume.queued()[MAIN]
+        self.assertTrue(resume.waiting(e))
+        from datetime import datetime, timezone
+        self.assertFalse(resume.waiting(e, at=datetime.now(timezone.utc) + resume.RETRY_AFTER + resume.RETRY_AFTER))
+
     def test_add_refuses_unknown_sections_and_complete_labels(self):
         self.assertFalse(resume.add(MAIN, sections=["nope"])[0])
         self.write(MAIN + "_nothink", list(resume.NOTHINK))
