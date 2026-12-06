@@ -109,6 +109,15 @@ Thinking off (`_nothink`): tools 35/42 (light, two_tools, typos 2 each, timer_un
 
 The replay and ctx rows in the table above are from before the grader change (100/180 and 19/45). Nothing is missing (`$RESUME missing`: nothing missing).
 
+**Resumed 2026-12-06 (second rerun):** replay and ctx again with `--only replay,ctx --reps 3 --rerun-cases` (the same 11 replay cases), served as before (same config, llama.cpp-next 9c003a97a, same files). One run, 13:54-14:41, exit 0 (replay 1228 s, median 9.6 s/case; ctx 1494 s, median 29.4 s/case). Production was stopped for it and restored (health ok, one chat completion answered).
+
+| section | new total | rerun part | production (`exp-20261027-extras-quasar-capy-low`) | production b11707 | failed (new total) |
+|---|---|---|---|---|---|
+| extra: replay | 90/180 | 19/33 | 115/180 | 107/180 | 35 of 60 cases failed at least once; in the rerun part rp001_search_files, rp018_read_file, rp029_terminal, rp031_terminal, rp053_read_file, rp056_read_file |
+| extra: ctx | 28/45 | 28/45 | 36/45 | 32/45 | cron_weekdays, remembered_pref, torrent_pick, two_tools (3 each), light, typos (2 each), follow_up (1) |
+
+`$BASELINE`'s result file has no `extra`/`own_traffic` keys, so the production figures come from the files named in the headings. Nothing is missing (`$RESUME missing`: nothing missing).
+
 **Observations:**
 - Core 279/291 with about 55% of the baseline's tokens (90.5k vs 164.8k) and 58% of its case wall-clock. Agent 48/48, tools 42/42, code 23/24 (no runs out of tokens in core).
 - Decode is slower than the baseline file but above b11707 production at every depth: 56 tok/s prose, 51 / 42.5 tok/s after 30k / 90k. MTP acceptance is lower than production's (29-33% against 46-51%).
