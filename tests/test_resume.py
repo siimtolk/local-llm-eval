@@ -151,6 +151,23 @@ class ResumeTest(Base):
                    own_traffic={"replay": [], "cron_replay": [], "ctx": []})
         self.assertEqual(resume.finish(MAIN, (["replay"], 0))[0], "done")
 
+    def test_rerun_of_present_sections_is_done_after_one_run(self):
+        self.write(MAIN, ["speed"] + CORE, extra=["robust", "longagent", "estonian_free"],
+                   own_traffic={"replay": [], "cron_replay": [], "ctx": []})
+        ok, _ = resume.add(MAIN, sections=["ctx", "replay"], rerun_cases=["rp001", "rp005"])
+        self.assertTrue(ok)
+        e = resume.queued()[MAIN]
+        self.assertTrue(e["rerun"])
+        cmd = resume.bench_command(MAIN, e["sections"], 8085, "/k", e["rerun_cases"])
+        self.assertIn("--only ctx,replay", cmd)
+        self.assertIn("--rerun-cases rp001,rp005", cmd)
+        self.assertEqual(resume.finish(MAIN, ([], 0))[0], "done")
+        self.assertNotIn(MAIN, resume.queued())
+        # a later scan of missing sections is a normal resume again, without the old case list
+        resume.add(MAIN + "_nothink", rerun_cases=["x"])
+        self.assertFalse(resume.queued()[MAIN + "_nothink"]["rerun"])
+        self.assertEqual(resume.queued()[MAIN + "_nothink"]["rerun_cases"], [])
+
     def test_add_refuses_unknown_sections_and_complete_labels(self):
         self.assertFalse(resume.add(MAIN, sections=["nope"])[0])
         self.write(MAIN + "_nothink", list(resume.NOTHINK))

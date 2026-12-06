@@ -159,6 +159,20 @@ def alternating(client):
 
 
 
+def merge_rerun(old, new):
+    """A section's stored rows with the cases of new replaced by new's rows, in the stored order (new cases last)."""
+    if not isinstance(old, list):
+        return new
+    fresh, out, placed = {r["case"] for r in new}, [], set()
+    for r in old:
+        if r.get("case") not in fresh:
+            out.append(r)
+        elif r["case"] not in placed:
+            placed.add(r["case"])
+            out += [n for n in new if n["case"] == r["case"]]
+    return out + [n for n in new if n["case"] not in placed]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--label", required=True)
@@ -177,10 +191,16 @@ def main():
                          "defines EXTRA (a set of section names) keeps those sections under the result file's \"extra\" key (\"own_traffic\" for the private ones), "
                          "so the headline totals of the core suite do not change")
     ap.add_argument("--only", help="comma-separated: speed and section names (default: all)")
+    ap.add_argument("--rerun-cases", default="",
+                    help="comma-separated case ids: a section that has any of them runs only those, and their rows replace the "
+                         "same cases' rows already stored under the label (the rest stay); for a grader change that touches "
+                         "only some cases (bench/cases_private.py regraded_replay_ids). A section none of whose ids are named runs whole")
     ap.add_argument("--model", help="sent as the request's model field (servers that require it, e.g. capy-flash)")
     ap.add_argument("--checkpoint-dir", default=str(config.path("state") / "bench-partial"),
                     help="where a section's finished requests are kept until it is saved; default <paths.state>/bench-partial")
     args = ap.parse_args()
+    rerun = [c for c in args.rerun_cases.split(",") if c]
+    os.environ["BENCH_RERUN_CASES"] = ",".join(rerun)  # read by the sections that support it (cases_private.rerun_filter)
     # model-written code runs with these directories hidden (cases.py reads it at import)
     os.environ.setdefault("BENCH_SANDBOX_HIDE", ":".join(config.get("bench", "sandbox_hide", [])))
     files = [f for f in args.cases.split(",") if f]
@@ -267,8 +287,13 @@ def main():
             continue
         (res.get("skipped") or {}).pop(name, None)
         stored = [{k: v for k, v in r.items() if k not in QUOTING} for r in rows] if name in private else rows
+        holder = res.setdefault("own_traffic" if name in private else "extra", {}) if name in extra_names else res
+        if rerun:
+            stored = merge_rerun(holder.get(name), stored)
+            res.setdefault("reruns", {})[name] = {"date": time.strftime("%F"), "version": versions.get(name, "v1"),
+                                                  "cases": sorted({r["case"] for r in rows})}
         if name in extra_names:  # own-traffic (private) sections are kept apart from the synthetic extras
-            res.setdefault("own_traffic" if name in private else "extra", {})[name] = stored
+            holder[name] = stored
             res.setdefault("section_versions", {})[name] = versions.get(name, "v1")
         else:
             res[name] = stored

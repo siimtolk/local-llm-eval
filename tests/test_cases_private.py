@@ -202,6 +202,33 @@ class Build(unittest.TestCase):
         self.assertFalse(self.run_ctx("torrent_pick", ["I can't download films."])[0])
 
 
+class Rerun(unittest.TestCase):
+    def test_filter_applies_only_to_sections_it_names(self):
+        os.environ["BENCH_RERUN_CASES"] = "rp1,ctx_light"
+        try:
+            self.assertEqual(cp.rerun_filter(["rp0", "rp1"]), ["rp1"])
+            self.assertEqual(cp.rerun_filter(["cr0", "cr1"]), ["cr0", "cr1"])
+        finally:
+            os.environ.pop("BENCH_RERUN_CASES")
+        self.assertEqual(cp.rerun_filter(["rp0", "rp1"]), ["rp0", "rp1"])
+
+    def test_merge_replaces_only_the_rerun_cases_in_place(self):
+        import bench
+        old = [{"case": c, "ok": False, "n": i} for i, c in enumerate("aabbcc")]
+        new = [{"case": "b", "ok": True}, {"case": "b", "ok": True}, {"case": "d", "ok": True}]
+        merged = bench.merge_rerun(old, new)
+        self.assertEqual([r["case"] for r in merged], list("aabbccd"))
+        self.assertEqual([r["ok"] for r in merged], [False, False, True, True, False, False, True])
+        self.assertEqual(bench.merge_rerun(None, new), new)
+
+    def test_regraded_ids_are_look_references_only(self):
+        ids = cp.regraded_replay_ids()
+        refs = {fx["id"]: fx["ref"] for fx in cp.load_jsonl("replay.jsonl")}
+        self.assertTrue(ids)
+        self.assertTrue(all(refs[i].get("name") in ("read_file", "search_files", "terminal") for i in ids))
+        self.assertFalse(any(refs[i].get("name") == "patch" or refs[i].get("final") for i in ids))
+
+
 class Skipped(unittest.TestCase):
     def test_without_a_private_dir_every_section_is_skipped(self):
         old = os.environ.pop("BENCH_PRIVATE_DIR")

@@ -287,7 +287,10 @@ def resume_prompt(first, end, early=False, at=None):
     key = serving / "secrets" / (f"exp-{e['model']}" if e["kind"] == "experiment" else e["model"]) / "api_key.txt"
     what = (f"experiment {e['model']} (serve its variant as {EXPERIMENT} says; label exp-{e['model']})" if e["kind"] == "experiment"
             else f"model {e['model']} (weights in {config.models_dir() / e['model']}/, config {serving / 'models.d' / (e['model'] + '.conf.sh')})")
-    runs_text = "; ".join(f"label {l} lacks {', '.join(runs[l]['sections'])}: bench command `{resume.bench_command(l, runs[l]['sections'], port, key)}`"
+    runs_text = "; ".join((f"label {l} reruns {', '.join(runs[l]['sections'])} after a grader change (the command replaces only those "
+                           f"sections' rows, or only the listed cases'; treat them as the sections to write up)" if runs[l].get("rerun")
+                           else f"label {l} lacks {', '.join(runs[l]['sections'])}")
+                          + f": bench command `{resume.bench_command(l, runs[l]['sections'], port, key, runs[l].get('rerun_cases') or ())}`"
                           for l in labels)
     spec = ""
     if e["kind"] == "experiment":

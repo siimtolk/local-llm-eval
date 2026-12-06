@@ -47,6 +47,20 @@ def private_dir():
     return p if p and p.is_dir() else None
 
 
+def rerun_filter(ids):
+    """The subset of a section's case ids that bench.py --rerun-cases asks for ($BENCH_RERUN_CASES); a section none of
+    whose ids are named runs whole. bench.py then replaces only those cases' rows in the stored section."""
+    wanted = {c for c in os.environ.get("BENCH_RERUN_CASES", "").split(",") if c}
+    return [i for i in ids if i in wanted] if wanted & set(ids) else list(ids)
+
+
+def regraded_replay_ids():
+    """The replay fixtures whose grade can differ between replay v1 and v2: v2 changes only the case where the
+    reference step is a look and the model looks with another tool. Every other stored v1 row is also a v2 row."""
+    return [fx["id"] for fx in load_jsonl("replay.jsonl")
+            if not fx["ref"].get("final") and is_look(fx["ref"]["name"], fx["ref"].get("args") or {})]
+
+
 def load_jsonl(name):
     d = private_dir()
     f = d / name if d else None
@@ -149,8 +163,11 @@ def replay_section(client, reps):
     fixtures, tools = load_jsonl("replay.jsonl"), load_tools()
     if not fixtures:
         return []
+    keep = set(rerun_filter([fx["id"] for fx in fixtures]))
     rows = []
     for fx in fixtures:
+        if fx["id"] not in keep:
+            continue
         system = load_system(fx.get("system"))
         messages = ([{"role": "system", "content": system}] if system else []) + fx["messages"]
         for _ in range(reps):
@@ -298,8 +315,9 @@ def ctx_section(client, reps):
     system = [{"role": "system", "content": prefix}]
     rows = []
     home = {t["function"]["name"] for t in base.HOME_TOOLS}
+    keep = set(rerun_filter(["ctx_" + n for n in CTX_TOOL_CASES + CTX_SCENARIOS]))
     for name, prompt, check in base.TOOL_CASES:
-        if name not in CTX_TOOL_CASES:
+        if name not in CTX_TOOL_CASES or "ctx_" + name not in keep:
             continue
         check = CTX_CHECKS.get(name, check)
         for _ in range(reps):
@@ -307,7 +325,7 @@ def ctx_section(client, reps):
                                                ctx_handler(lambda n, a: {"ok": True}, home), max_turns=6)
             rows.append({"case": "ctx_" + name, "ok": bool(check(graded_calls(calls, home), text)), "wall": wall, "tokens": tok,
                          "n_calls": len(calls)})
-    for name in CTX_SCENARIOS:
+    for name in (n for n in CTX_SCENARIOS if "ctx_" + n in keep):
         for _ in range(reps):
             handler, tools, task, check = base.SCENARIOS[name]()
             names = {t["function"]["name"] for t in tools}
