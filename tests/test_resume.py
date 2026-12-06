@@ -151,6 +151,23 @@ class ResumeTest(Base):
                    own_traffic={"replay": [], "cron_replay": [], "ctx": []})
         self.assertEqual(resume.finish(MAIN, (["replay"], 0))[0], "done")
 
+    def test_rerun_of_present_sections_is_done_after_one_run(self):
+        self.write(MAIN, ["speed"] + CORE, extra=["robust", "longagent", "estonian_free"],
+                   own_traffic={"replay": [], "cron_replay": [], "ctx": []})
+        ok, _ = resume.add(MAIN, sections=["ctx", "replay"], rerun_cases=["rp001", "rp005"])
+        self.assertTrue(ok)
+        e = resume.queued()[MAIN]
+        self.assertTrue(e["rerun"])
+        cmd = resume.bench_command(MAIN, e["sections"], 8085, "/k", e["rerun_cases"])
+        self.assertIn("--only ctx,replay", cmd)
+        self.assertIn("--rerun-cases rp001,rp005", cmd)
+        self.assertEqual(resume.finish(MAIN, ([], 0))[0], "done")
+        self.assertNotIn(MAIN, resume.queued())
+        # a later scan of missing sections is a normal resume again, without the old case list
+        resume.add(MAIN + "_nothink", rerun_cases=["x"])
+        self.assertFalse(resume.queued()[MAIN + "_nothink"]["rerun"])
+        self.assertEqual(resume.queued()[MAIN + "_nothink"]["rerun_cases"], [])
+
     def test_add_refuses_unknown_sections_and_complete_labels(self):
         self.assertFalse(resume.add(MAIN, sections=["nope"])[0])
         self.write(MAIN + "_nothink", list(resume.NOTHINK))
@@ -204,6 +221,53 @@ class RunnerTest(Base):
                 mock.patch.object(runner, "hold_for_builds"):
             runner.model_test(now=True, end=runner.deadline())
         self.assertEqual(ran[0], ("resume", MAIN))
+
+    def test_background_run_started_early_stays_until_the_morning(self):
+        """bkg-run (stay=True): an empty queue waits with production up instead of ending, new work is taken when it
+        appears, and from the window's start it runs as the nightly run does: builds first, then the night jobs."""
+        from datetime import datetime, timedelta
+        clock = [datetime(2026, 12, 6, 18, 0)]
+        end = datetime(2026, 12, 7, 6, 0)
+        opens = end - timedelta(hours=config.window_hours())
+        ran, jobs_done = [], set()
+
+        def sleep(s):
+            clock[0] += timedelta(seconds=s)
+            if clock[0] >= datetime(2026, 12, 6, 21, 0) and not (self.dir / "models" / "model-27b").exists():
+                (self.dir / "models" / "model-27b").mkdir(parents=True)  # a download finishes in the evening
+                (self.dir / "models" / "model-27b" / "w.gguf").write_text("x")
+
+        def test_resume(key, end, early=False):
+            ran.append(("resume", key, clock[0]))
+            with resume.store() as data:
+                data["runs"].clear()
+            clock[0] += timedelta(hours=1)
+            return False
+
+        def run_job(key, end):
+            ran.append(("job", key, clock[0]))
+            jobs_done.add(key)
+            clock[0] += timedelta(minutes=30)
+
+        due = lambda left: [] if "log-triage" in jobs_done else [(-5, "", "job", "log-triage")]
+        hold = mock.Mock(side_effect=lambda end: ran.append(("hold", None, clock[0])))
+        with mock.patch.object(config, "now", side_effect=lambda: clock[0]), \
+                mock.patch.object(runner.time, "sleep", side_effect=sleep), \
+                mock.patch.object(runner, "test_resume", side_effect=test_resume), \
+                mock.patch.object(runner.nightjobs, "due", side_effect=due), \
+                mock.patch.object(runner.nightjobs, "run_job", side_effect=run_job), \
+                mock.patch.object(runner.nightjobs, "finish"), \
+                mock.patch.object(runner, "hold_for_builds", hold), \
+                mock.patch.object(runner.subprocess, "run") as run, \
+                mock.patch.object(runner, "production_ensure", return_value=["ensure"]):
+            runner.model_test(now=True, end=end, stay=True)
+        kinds = [k for k, _, _ in ran]
+        self.assertEqual(kinds, ["resume", "hold", "job"])
+        self.assertGreaterEqual(ran[0][2], datetime(2026, 12, 6, 21, 0))  # taken once the weights were there
+        self.assertLess(ran[0][2], opens)
+        self.assertGreaterEqual(ran[1][2], opens - timedelta(minutes=5))  # the job waited for the window
+        self.assertTrue(any(c.args and c.args[0] == ["ensure"] for c in run.call_args_list))  # production up while idle
+        self.assertGreater(clock[0], end - timedelta(seconds=runner.RESTORE_S + runner.MIN_TEST_S + runner.IDLE_POLL_S + 60))
 
     def test_resume_run_updates_queue_and_candidate_summary(self):
         with candidates.store() as data:

@@ -17,8 +17,11 @@ level, `extra` or `own_traffic`); a section bench.py listed under `skipped` stil
 
   resume.py list
   resume.py missing <label>                         the sections <label> lacks
-  resume.py add <label> [--sections a,b] [--model M] [--priority N] [--backend B]
-                                                    queue a label by hand (default: what it lacks)
+  resume.py add <label> [--sections a,b] [--model M] [--priority N] [--backend B] [--rerun-cases c1,c2]
+                                                    queue a label by hand (default: what it lacks); with
+                                                    --sections it may name sections the label has, to run
+                                                    them again (a grader change); --rerun-cases limits them
+                                                    to those cases (bench.py --rerun-cases)
   resume.py done <label> '<summary>'                the agent's record at the end of a resume run
   resume.py drop <label>
 """
@@ -113,7 +116,7 @@ def model_of(label):
     return "model", base.split("_")[0]
 
 
-def add(label, sections=None, model=None, priority=PRIORITY, backend=None, source="hand"):
+def add(label, sections=None, model=None, priority=PRIORITY, backend=None, source="hand", rerun_cases=None):
     """Queue a label (or update its entry). Returns (ok, text)."""
     if not LABEL.fullmatch(label or "") or ".." in label:
         return False, f"not a result label: {label!r}"
@@ -129,6 +132,9 @@ def add(label, sections=None, model=None, priority=PRIORITY, backend=None, sourc
         e = data["runs"].get(label) or {"created": now(), "stalled": 0, "tries": 0}
         e.update(label=label, kind=kind, model=model or e.get("model") or guess, sections=sections,
                  priority=int(priority), backend=backend or e.get("backend") or "", source=source, updated=now())
+        # sections the label already has (a grader change): done after one run (finish), not when they appear
+        e["rerun"] = not set(sections) & set(missing(label))
+        e["rerun_cases"] = list(rerun_cases or []) if e["rerun"] else []
         data["runs"][label] = e
     return True, f"queued {label}: {', '.join(sections)}"
 
@@ -181,8 +187,10 @@ def finish(label, before):
             return "done", f"{label}: no entry"
         e.pop("running", None)
         e["tries"] = e.get("tries", 0) + 1
-        if not left:
+        if not left or e.get("rerun"):
             del data["runs"][label]
+            if left:
+                return "done", f"{label}: rerun finished; still lacks {', '.join(left)} (not queued)"
             return "done", f"{label}: complete"
         progress = len(left) < len(before[0]) or cp > before[1]
         e["stalled"] = 0 if progress else e.get("stalled", 0) + 1
@@ -193,7 +201,7 @@ def finish(label, before):
         return "queued", f"{label}: still missing {', '.join(left)} (next night)"
 
 
-def bench_command(label, sections, test_port, api_key_file):
+def bench_command(label, sections, test_port, api_key_file, rerun_cases=()):
     """The bench.py command that continues label: the same reps, temperature and request extras as its result file."""
     p = result_path(label)
     res = json.loads(p.read_text()) if p.exists() else {}
@@ -206,6 +214,8 @@ def bench_command(label, sections, test_port, api_key_file):
         cmd += ["--request-extra", json.dumps(res["request_extra"], ensure_ascii=False)]
     elif label.endswith("_nothink"):
         cmd += ["--thinking", "off"]
+    if rerun_cases:
+        cmd += ["--rerun-cases", ",".join(rerun_cases)]
     return shlex.join(cmd)
 
 
@@ -221,10 +231,11 @@ def main():
         print(", ".join(missing(a[1])) or "nothing missing")
     elif len(a) >= 2 and a[0] == "add":
         opts = dict(zip(a[2::2], a[3::2]))
-        if set(opts) - {"--sections", "--model", "--priority", "--backend"} or len(a[2:]) % 2:
+        if set(opts) - {"--sections", "--model", "--priority", "--backend", "--rerun-cases"} or len(a[2:]) % 2:
             sys.exit(__doc__)
+        cases = [c for c in opts.get("--rerun-cases", "").split(",") if c] if "--rerun-cases" in opts else None
         ok, text = add(a[1], [s for s in opts.get("--sections", "").split(",") if s] or None, opts.get("--model"),
-                       int(opts.get("--priority", PRIORITY)), opts.get("--backend"))
+                       int(opts.get("--priority", PRIORITY)), opts.get("--backend"), rerun_cases=cases)
         print(text)
         sys.exit(0 if ok else 1)
     elif len(a) == 3 and a[0] == "done":

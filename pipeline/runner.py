@@ -26,7 +26,9 @@
         Starts nothing, stops nothing, changes nothing.
   runner.py bkg-start   hand the GPUs to the model test now, at any time of day (on top of the nightly
                         window): starts the transient unit [agent] bkg_unit (runner.py bkg-run: the
-                        model test until the queue is empty or the next deadline) and prints a reply.
+                        model test until the next deadline; an empty queue waits with production up
+                        for more work, and from the night window on it runs like the nightly run)
+                        and prints a reply.
   runner.py schedule    prints the background tasks in the order they will run (next nightly slot, or now while
                         a run is on) with estimated start times; starts nothing, changes nothing.
   runner.py bkg-stop    stop that unit and its test server, put an interrupted candidate back in the
@@ -66,6 +68,7 @@ RESTORE_S = int(config.minutes("restore_margin_min").total_seconds())  # kept fr
 MIN_TEST_S = int(config.minutes("min_test_min").total_seconds())  # a full test takes 40-70 min
 VLLM_MIN_TEST_S = int(config.minutes("vllm_min_test_min").total_seconds())  # a vLLM first start and slower long prompts
 BKG_UNIT = config.get("agent", "bkg_unit")
+IDLE_POLL_S = 300  # a background run with an empty queue looks for new work this often
 NIGHTLY_UNITS = config.get("agent", "nightly_units", [])
 SYSTEM = ("You were started headless by a nightly schedule. Nobody is at the terminal: never wait for input. "
           "Your final message is stored in a log, not sent anywhere.")
@@ -287,7 +290,10 @@ def resume_prompt(first, end, early=False, at=None):
     key = serving / "secrets" / (f"exp-{e['model']}" if e["kind"] == "experiment" else e["model"]) / "api_key.txt"
     what = (f"experiment {e['model']} (serve its variant as {EXPERIMENT} says; label exp-{e['model']})" if e["kind"] == "experiment"
             else f"model {e['model']} (weights in {config.models_dir() / e['model']}/, config {serving / 'models.d' / (e['model'] + '.conf.sh')})")
-    runs_text = "; ".join(f"label {l} lacks {', '.join(runs[l]['sections'])}: bench command `{resume.bench_command(l, runs[l]['sections'], port, key)}`"
+    runs_text = "; ".join((f"label {l} reruns {', '.join(runs[l]['sections'])} after a grader change (the command replaces only those "
+                           f"sections' rows, or only the listed cases'; treat them as the sections to write up)" if runs[l].get("rerun")
+                           else f"label {l} lacks {', '.join(runs[l]['sections'])}")
+                          + f": bench command `{resume.bench_command(l, runs[l]['sections'], port, key, runs[l].get('rerun_cases') or ())}`"
                           for l in labels)
     spec = ""
     if e["kind"] == "experiment":
@@ -311,12 +317,20 @@ def stop_cmd(c):
     return config.serve("stop", c["model"], "--backend", backend)
 
 
-def model_test(now=False, end=None):
+def in_window(end):
+    return end - config.now() <= timedelta(hours=config.window_hours(), minutes=5)
+
+
+def model_test(now=False, end=None, stay=False):
     """Test downloaded candidates one after another while a whole test still fits before the deadline
     (or end); the rest wait for the next night. now=True (started by hand) skips the window check.
-    Only one model test runs at a time (<state>/model_test.lock)."""
+    stay=True (a background run, bkg-run): an empty queue does not end the run; production serves while it
+    waits IDLE_POLL_S and new work (a finished download, a queued rerun) is taken up to the deadline. Until the
+    night window opens it takes only tests, then it runs like the nightly one: builds first, then the night jobs
+    too, so a run started before the window goes on until the morning. Only one model test runs at a time
+    (<state>/model_test.lock): the nightly timer finds the lock taken and leaves the night to this run."""
     end = end or deadline()
-    if not now and end - config.now() > timedelta(hours=config.window_hours(), minutes=5):
+    if not now and not in_window(end):
         return  # outside the night window (e.g. a timer fired on daemon-reload): production stays up
     state = config.path("state")
     state.mkdir(parents=True, exist_ok=True)
@@ -327,12 +341,25 @@ def model_test(now=False, end=None):
         return  # another model test (e.g. an early start) is already running
     if not now:
         hold_for_builds(end)
+    held, idle = False, False
     try:
         while (left := int((end - config.now()).total_seconds()) - RESTORE_S) >= min(MIN_TEST_S, nightjobs.MIN_S):
+            night = in_window(end)
+            if stay and night and not held:
+                held = True
+                hold_for_builds(end)  # as the nightly run does at the window's start
+                continue
             with candidates.store(readonly=True) as data, experiments.store(readonly=True) as exps:
-                ready = ready_queue(data, left, exps, nightjobs.due(left), resume.queued())
+                ready = ready_queue(data, left, exps, nightjobs.due(left) if night or not stay else (), resume.queued())
             if not ready:
-                return
+                if not stay:
+                    return
+                if not idle:  # production serves while the run waits for more work
+                    subprocess.run(production_ensure(), cwd=config.serving(), capture_output=True)
+                    idle = True
+                time.sleep(IDLE_POLL_S)
+                continue
+            idle = False
             kind, key = ready[0][2], ready[0][-1]
             if kind == "job":
                 nightjobs.run_job(key, end)
@@ -640,7 +667,7 @@ def bkg_start():
 
 
 def bkg_run():
-    model_test(now=True)  # ends by the deadline like the nightly run: the morning jobs need production
+    model_test(now=True, stay=True)  # ends by the deadline like the nightly run: the morning jobs need production
     subprocess.run(production_ensure(), cwd=config.serving())
 
 

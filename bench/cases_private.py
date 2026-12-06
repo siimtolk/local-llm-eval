@@ -30,7 +30,7 @@ from harness import run_tools  # noqa: E402
 import cases as base  # noqa: E402
 import cases_v2 as v2  # noqa: E402
 
-SECTION_VERSIONS = {"replay": "v1", "cron_replay": "v1", "ctx": "v1"}
+SECTION_VERSIONS = {"replay": "v2", "cron_replay": "v1", "ctx": "v2"}
 
 
 def private_dir():
@@ -45,6 +45,20 @@ def private_dir():
     if p and not p.is_absolute():
         p = Path(__file__).resolve().parent.parent / p  # relative to the repo root, like the other paths in local.toml
     return p if p and p.is_dir() else None
+
+
+def rerun_filter(ids):
+    """The subset of a section's case ids that bench.py --rerun-cases asks for ($BENCH_RERUN_CASES); a section none of
+    whose ids are named runs whole. bench.py then replaces only those cases' rows in the stored section."""
+    wanted = {c for c in os.environ.get("BENCH_RERUN_CASES", "").split(",") if c}
+    return [i for i in ids if i in wanted] if wanted & set(ids) else list(ids)
+
+
+def regraded_replay_ids():
+    """The replay fixtures whose grade can differ between replay v1 and v2: v2 changes only the case where the
+    reference step is a look and the model looks with another tool. Every other stored v1 row is also a v2 row."""
+    return [fx["id"] for fx in load_jsonl("replay.jsonl")
+            if not fx["ref"].get("final") and is_look(fx["ref"]["name"], fx["ref"].get("args") or {})]
 
 
 def load_jsonl(name):
@@ -103,10 +117,31 @@ def parse_calls(msg):
     return out
 
 
+LOOK_TOOLS = {"read_file", "search_files"}
+PATHLIKE = re.compile(r"[\w.~-]*[/.][\w./~-]+")
+
+
+def look_targets(name, args):
+    """The file names a read-only step looks at: a read_file/search_files path, or the path-like words of a read-only shell line."""
+    if name in LOOK_TOOLS:
+        return {Path(str(args.get("path", ""))).name} - {"", "."}
+    words = PATHLIKE.findall(first_command(args.get("command", "")))
+    return {Path(w).name for w in words if not re.fullmatch(r"[\d.]+", w)} - {"", "."}
+
+
+def is_look(name, args):
+    return name in LOOK_TOOLS or (name == "terminal" and cmd_family(args.get("command", "")) == "read")
+
+
 def agrees(call, ref):
-    """Does a model's call do the same kind of step as the reference call?"""
+    """Does a model's call do the same kind of step as the reference call?
+    v2: looking at something is one kind of step whichever tool does it (read_file, search_files, cat, grep, ls), so a model
+    is not failed for preferring other tools than the model that made the recordings. When both steps name files, one must match."""
     (name, args), (rname, rargs) = call, (ref["name"], ref.get("args") or {})
     if name != rname:
+        if is_look(name, args) and is_look(rname, rargs):
+            mine, theirs = look_targets(name, args), look_targets(rname, rargs)
+            return not (mine and theirs) or bool(mine & theirs)
         return False
     if name == "terminal":
         return cmd_family(args.get("command", "")) == cmd_family(rargs.get("command", ""))
@@ -128,8 +163,11 @@ def replay_section(client, reps):
     fixtures, tools = load_jsonl("replay.jsonl"), load_tools()
     if not fixtures:
         return []
+    keep = set(rerun_filter([fx["id"] for fx in fixtures]))
     rows = []
     for fx in fixtures:
+        if fx["id"] not in keep:
+            continue
         system = load_system(fx.get("system"))
         messages = ([{"role": "system", "content": system}] if system else []) + fx["messages"]
         for _ in range(reps):
@@ -215,6 +253,58 @@ def merged_tools(real, case_tools):
     return [t for t in real if t["function"]["name"] not in names] + case_tools
 
 
+# v2: the real system prompt tells the model to load a matching skill first and to use a tool rather than compute in its
+# head. A model that obeys was failed by v1: the checks count calls exactly, every agent tool answered {"ok": true} (the
+# torrent scenarios even counted a skill_view as a download), and a call made through tool_call was not seen.
+LOOKUP_TOOLS = {"skill_view", "skills_list", "tool_search", "tool_describe", "memory"}
+COMPUTE_TOOLS = {"execute_code", "terminal"}
+CTX_CHECKS = {  # the prompt says to compute with a tool: a compute call is allowed, the answer still has to be right
+    "no_tool_math": lambda c, t: "391" in t and all(n in COMPUTE_TOOLS for n, _ in c),
+    "ask_first": lambda c, t: not base.has(c, "send_message") and ("?" in t or base.has(c, "clarify")),  # clarify is the agent's way to ask
+}
+
+
+def agent_stub(name, args):
+    """What the agent's own tools answer in this test: nothing to find, and no real machine behind them."""
+    if name == "skill_view":
+        return {"success": False, "error": f"Skill '{args.get('name', '')}' not found."}
+    if name == "skills_list":
+        return {"skills": []}
+    if name == "tool_search":
+        return {"results": []}
+    if name == "tool_describe":
+        return {"tools": []}
+    if name == "memory":
+        return {"success": True}
+    return {"error": f"{name} is not available in this environment."}
+
+
+def unwrap(calls):
+    """tool_call(calls=[{name, arguments}]) is the agent's way to invoke a deferred tool: count the calls it makes."""
+    out = []
+    for name, args in calls:
+        if name == "tool_call" and isinstance(args.get("calls"), list):
+            out += [(c.get("name", "?"), c.get("arguments") or {}) for c in args["calls"] if isinstance(c, dict)]
+        else:
+            out.append((name, args))
+    return out
+
+
+def ctx_handler(case_handler, case_names):
+    """The case's own tools go to the case; the agent's tools get agent_stub; tool_call is unwrapped."""
+    def handle(name, args):
+        if name == "tool_call" and isinstance(args.get("calls"), list):
+            return {"results": [handle(c.get("name", "?"), c.get("arguments") or {}) for c in args["calls"] if isinstance(c, dict)]}
+        return case_handler(name, args) if name in case_names else agent_stub(name, args)
+    return handle
+
+
+def graded_calls(calls, case_names):
+    """The calls a check sees: unwrapped, without lookups and read-only looks through the agent's own tools."""
+    return [(n, a) for n, a in unwrap(calls)
+            if n in case_names or n == "clarify" or not (n in LOOKUP_TOOLS or is_readonly(n, a))]
+
+
 def ctx_section(client, reps):
     real, prefix = load_tools(), None
     d = private_dir()
@@ -224,20 +314,25 @@ def ctx_section(client, reps):
         return []
     system = [{"role": "system", "content": prefix}]
     rows = []
+    home = {t["function"]["name"] for t in base.HOME_TOOLS}
+    keep = set(rerun_filter(["ctx_" + n for n in CTX_TOOL_CASES + CTX_SCENARIOS]))
     for name, prompt, check in base.TOOL_CASES:
-        if name not in CTX_TOOL_CASES:
+        if name not in CTX_TOOL_CASES or "ctx_" + name not in keep:
             continue
+        check = CTX_CHECKS.get(name, check)
         for _ in range(reps):
             calls, text, wall, tok = run_tools(client, system + [{"role": "user", "content": prompt}], merged_tools(real, base.HOME_TOOLS),
-                                               lambda n, a: {"ok": True}, max_turns=4)
-            rows.append({"case": "ctx_" + name, "ok": bool(check(calls, text)), "wall": wall, "tokens": tok, "n_calls": len(calls)})
-    for name in CTX_SCENARIOS:
+                                               ctx_handler(lambda n, a: {"ok": True}, home), max_turns=6)
+            rows.append({"case": "ctx_" + name, "ok": bool(check(graded_calls(calls, home), text)), "wall": wall, "tokens": tok,
+                         "n_calls": len(calls)})
+    for name in (n for n in CTX_SCENARIOS if "ctx_" + n in keep):
         for _ in range(reps):
             handler, tools, task, check = base.SCENARIOS[name]()
+            names = {t["function"]["name"] for t in tools}
             messages = task if isinstance(task, list) else [{"role": "user", "content": task}]
-            calls, text, wall, tok = run_tools(client, system + messages, merged_tools(real, tools), handler)
+            calls, text, wall, tok = run_tools(client, system + messages, merged_tools(real, tools), ctx_handler(handler, names))
             try:
-                ok = bool(check(calls, text))
+                ok = bool(check(graded_calls(calls, names), text))
             except Exception:
                 ok = False
             rows.append({"case": "ctx_" + name, "ok": ok, "wall": wall, "tokens": tok, "n_calls": len(calls)})
