@@ -26,6 +26,13 @@ card, do not touch the production config or unit), with these differences:
 - **This build is stock Qwen3.8-27B (QUASAR QAT NVFP4), not an uncensored fine-tune.** Expect refusals in the
   uncensored set; report them plainly, they say nothing about the engine.
 
+**Qwen4-35B-A3B (`capy-qwen4-35b-a3b-nvfp4`, capy-flash v0.17.0):** where this file says 27B, read instead:
+`$SERVE start` picks the release's `serve-qwen4-35b.sh` (`--profile 35b-a3b`: TP 2, INT8 KV, 262,144 tokens in VRAM,
+MTP 3, one request at a time, every routed expert resident in VRAM); the model id is `qwen4-35b-a3b`; the label is
+`<model>_capy0.17.0_tp2`. Vision is opt-in (`-- --vision --vision-device 1 --max-vision-tokens 4096`); skip it if the
+plain start runs out of memory. Stock Qwen4 (Apache-2.0), not an uncensored fine-tune. The release notes report 362 tok/s
+decode on 2 × 5070 Ti; note this machine's figure next to that.
+
 ## Steps
 
 1. Check the files: `ls -la $MODELS/<model>/`, `artifact-manifest.json`, the model card (facts only).
