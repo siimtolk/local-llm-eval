@@ -338,6 +338,15 @@ Per section (variant vs baseline): tools 42/42 vs 42/42; agent 48/48 vs 46/48; r
 
 **Observations:** core pass count is +2 (agent +2, extract +1, code +3; estonian -4). Prose decode is a bit higher; parallel decode is lower (2 at once 149.3 tok/s total). Long-prompt TTFT is equal. Production was restored and answered a chat completion afterwards.
 
+**Resumed 2026-12-06:** replay and ctx rerun after a grader change (`--only replay,ctx --reps 3 --rerun-cases`, replay only the 11 cases rp001, rp005, rp008, rp018, rp024, rp029, rp030, rp031, rp046, rp053, rp056; ctx the 15 v2 cases), served the same way as above (the same script copy, capy-flash v0.7.7, `--default-thinking-budget 3000`, port 8085, `reasoning_effort: "low"`, model `Qwen3.8-27B-QUASAR`); nothing differed. Started by hand about 17:10, outside the nightly window; one run, exit 0 (replay 398 s, median 10.6 s/case; ctx 916 s, median 14.5 s/case); nothing truncated. Production was stopped for it and restored (health ok, one chat completion answered).
+
+| section | new total | rerun part | production (`exp-20261027-extras-quasar-capy-low`) | failed (new total) |
+|---|---|---|---|---|
+| extra: replay | 108/180 | 19/33 | 115/180 | 34 of 60 cases failed at least once; in the rerun part rp001_search_files, rp005_terminal, rp029_terminal (3 each), rp031_terminal (2), rp008_terminal, rp018_read_file, rp024_terminal (1 each) |
+| extra: ctx | 38/45 | 38/45 | 36/45 | two_tools, typos (2 each), three_tools, remembered_pref, torrent_pick (1 each) |
+
+The replay and ctx figures in the Extras line above are from before the grader change (110/180 and 30/45). `$BASELINE`'s result file has no `extra`/`own_traffic` keys; the production figures are from `exp-20261027-extras-quasar-capy-low` after its own v2 rerun. Nothing is missing (`$RESUME missing`: nothing missing).
+
 ## 2026-11-06 — experiment 20261105-capy-effort-medium: Capy: reasoning effort medium
 
 **Hypothesis:** more thinking than low may raise hard and code scores at a speed cost.
