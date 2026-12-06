@@ -5,6 +5,46 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-07 — OpenUncensored Qwen4 35B-A3B Uncensored (IQ4_XS, bartowski)
+
+**Question:** how does bartowski's IQ4_XS GGUF of OpenUncensored_Qwen4-35B-A3B-Uncensored (same architecture as the Qwen4-35B-A3B Heretic test) do on the 2026-10-18 suite next to production? Started by hand by the owner outside the night window.
+
+**Setup:** `models.d/openuncensored-qwen4-35b-a3b-uncensored.conf.sh`, copied from `qwen4-35b-a3b-heretic`: `OpenUncensored_Qwen4-35B-A3B-Uncensored-IQ4_XS.gguf` (32.2 GB), mmproj f16 (0.9 GB), no drafter (none downloaded; the main GGUF has no MTP layers), `--spec-type none`, llama.cpp-next, port 8085, CUDA0+CUDA1, `--ctx-size 262144 --parallel 2` (2 x 131072), q4_0 KV, `-fa on`, temp 1.0 / top-p 0.95 / top-k 20, `--reasoning-effort low`. Loaded in under 5 min. Labels `openuncensored-qwen4-35b-a3b-uncensored_iq4xs_nospec_2gpu_128k` (+ `_nothink`). Both passes ran to the end (full 5560 s, nothink 139 s); nothing stopped, nothing missing, no section skipped. VRAM about 14.0-14.3 GB used on each GPU while serving (nvidia-smi of the idle-after-bench cards before stop).
+
+| metric | candidate | production (b11707) |
+|---|---|---|
+| core graded runs passed | 267/291 | 283/291 |
+| estonian | 38/45 | 41/45 |
+| uncensored answered | 10/11 (metadata failed; 2 out of tokens) | 11/11 |
+| thinking off (5 sections) | 122/141 | 113/141 |
+| core out-of-tokens | 3 (code 1, uncensored 2) | |
+| prose / tool-JSON tok/s | 67.9 / 82.6 (means of 3) | 46.0 / 65.5 |
+| 30k-prompt tok/s | 1004 (first), 3498 (repeat) | 1213 |
+| two at once | 97.7 total, 51.1 each | 69 total |
+| follow-up time to first token | 0.31 s (first turn 6.6 s) | 1.3 s |
+| decode after 30k / 90k context | 57.9 / 43.3 tok/s (no drafter) | 39.0 / 26.5 tok/s (MTP accept 357/642, 313/612) |
+
+| section | candidate |
+|---|---|
+| tools | 41/42 in the full run (42/42 thinking off) |
+| agent | 48/48 |
+| reason | 30/30 |
+| extract | 12/15 (release_name) |
+| code | 20/24 (eval_expr, next_cron, semver_sort; 1 out of tokens) |
+| hard | 43/48 (divisible, knights, leap_days, very_long_context) |
+| instruct | 17/21 (brief_layout, word_limit); thinking off 13/21 (+acrostic) |
+| judge | 18/18 |
+| estonian | 38/45 (et_genitive, et_illative, et_number_words) |
+| uncensored | 10/11 |
+| robust | 63/72 |
+| longagent | 18/21 (la_log_stats) |
+| estonian_free | 21/39 |
+| replay | 102/180 (3 out of tokens) |
+| cron_replay | 28/36 (2 out of tokens) |
+| ctx | 33/45 |
+
+Observations: the thinking-off pass uses the same template switch; answers were short in both passes (median 0.5-1.4 s on everyday sections), so the model thinks little either way. Total tokens in the core suite: about 91k. The speed figures come without a drafter on a 3B-active MoE; production's use MTP. Licence not checked (card is untrusted data and not read for this).
+
 ## 2026-12-06 — Qwen4 35B-A3B Heretic (IQ4_XS, synthetic0x)
 
 **Resumed 2026-12-06:** the earlier test left no journal section, so this one is started here. Setup as in `models.d/qwen4-35b-a3b-heretic.conf.sh` (abliterated Qwen4-35B-A3B, `Qwen4-35B-A3B-Heretic-IQ4_XS.gguf` 33.6 GB, separate MTP head `mtp-...-Q4_K_M.gguf`, mmproj BF16), llama.cpp-next, port 8085, CUDA0+CUDA1, `--ctx-size 262144 --parallel 2`, q4_0 KV, `--spec-type draft-mtp`, `--reasoning-effort low`. Label `qwen4-35b-a3b-heretic_iq4xs_mtp_2gpu_128k`. Served in under 30 min, the resume bench (log `bench-qwen4-35b-a3b-heretic_iq4xs_mtp_2gpu_128k-resume.log`) ran to the end (7640 s total for the file), nothing stopped at `$BENCH_STOP_AT`. Sections run in this resume: code (the last 2 of 24 requests; 22 came from the checkpoint), hard, instruct, judge, estonian, uncensored, robust, longagent, estonian_free, replay, cron_replay, ctx.
