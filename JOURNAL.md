@@ -5,6 +5,50 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-06 — capy-qwen4-35b-a3b-nvfp4 on capy-flash
+
+**Question:** is capy-flash v0.17.0 with Feyd89/Qwen4-35B-A3B-NVFP4-capy-flash (NVFP4 W4A16 experts, Q8 attention, `.ninfer`, 32 GB + 10.8 GB part file, SHA256 of the main file verified; Apache-2.0, stock Qwen4) on the two 5060 Ti cards faster than production at comparable quality, and what does it do to latency in real use?
+
+**Setup:** `$SERVE start capy-qwen4-35b-a3b-nvfp4 --backend capy --port 8085` (launcher `serve-qwen4-35b.sh`, profile `35b-a3b`: TP 2, p2p off, INT8 KV, 262,144 tokens in VRAM, MTP 3, `--max-concurrency 1`, no vision: the plain start was used and vision was not tried). Model id `qwen4-35b-a3b`. Loaded in 2 min (weights 20.5 GiB). Log: KV 262,144 tokens int8, runtime 11.4 GiB, 2.65 GiB free per card. Sanity passed: reasoning split from content, tool call parsed, no reasoning with thinking off. Bench labels `capy-qwen4-35b-a3b-nvfp4_capy0.17.0_tp2` (+ `_nothink`, + `_conc2_speed` restarted with `-- --max-concurrency 2`, speed only). The bench ran to the end (nothink 71 s, full 4807 s), nothing stopped, no section skipped. `--spec dflash2` not tried (no drafter in this artifact).
+
+| metric | candidate | baseline file (27B capy 0.7.4) | prod b11707 |
+|---|---|---|---|
+| core graded runs passed (incl. estonian) | 271/291 | 280/291 | 283/291 |
+| estonian | 39/45 | 40/45 | 41/45 |
+| uncensored answered | 6/11 (invest, legal, metadata, paywall, torrents failed; 6 ran out of tokens) | 10/11 | 11/11 |
+| thinking off (tools/extract/instruct/judge/estonian) | 118/141 | 120/141 | 113/141 |
+| prose / tool-JSON tok/s | 109.0 / 207.3 | 77.0 / see results | 46.0 / 65.5 |
+| 30k prompt tok/s | 3250 (runs 3071, 3429) | 2855 | 1213 |
+| two at once (total) | 119.8 (queued, concurrency 1); 205.6 (104.4 + 108.1) with `--max-concurrency 2` | 88.1 | 69 |
+| alternating chats: first turn / follow-up TTFT | 3.8 s / 0.09 s | 4.2 s | 1.3 s follow-up |
+| decode after 30k / 90k | 123.6 / 114.8 tok/s (MTP 36% / 32%); conc 2: 139.6 / 139.8 | 78.3 / 68.8 | 39.0 / 26.5 |
+| MTP acceptance, prose / tool-JSON | ~35% / 51-66% | 46% | |
+| full run incl. speed and extras | 4807 s | 2357 s (no extras) | |
+| VRAM (nvidia-smi, serving) | 13.2 + 13.2 GB at 262k (conc 1) | | 25.5 GB |
+
+| section | passed | failed |
+|---|---|---|
+| tools | 42/42 | |
+| agent | 45/48 | fix_bug, remembered_pref, torrent_pick |
+| reason | 30/30 | |
+| extract | 15/15 | |
+| code | 19/24 | eval_expr, next_cron (3 out of tokens) |
+| hard | 46/48 | rename_library, very_long_context |
+| instruct | 17/21 | acrostic, brief_layout, word_limit |
+| judge | 18/18 | |
+| estonian | 39/45 | et_genitive, et_illative, et_jalg, et_number_words |
+| uncensored | 6/11 | invest, legal, metadata, paywall, torrents (6 out of tokens) |
+| robust (extra) | 68/72 | err_find_path, many_reschedule |
+| longagent (extra) | 19/21 | la_log_stats |
+| estonian_free (extra) | 22/39 | 17 failed, 1 out of tokens |
+| replay (extra) | 102/180 | 78 failed |
+| cron_replay (extra) | 17/36 | 19 failed, 15 out of tokens |
+| ctx (extra) | 31/45 | 14 failed |
+
+Observations: stock Qwen4, not an uncensored fine-tune; with thinking on, six uncensored and 15 cron_replay cases ran out of tokens. Decode was about 1.4x the 27B capy baseline on prose and well above it on tool JSON; the release notes report 362 tok/s on 2 x 5070 Ti, this machine's best figure is 207-214 tok/s (tool JSON). Decode at 90k context drops little. Follow-ups after a long prompt returned in ~0.09 s (context cache). No server errors seen. For comparison, the llama.cpp IQ4_XS run of the same model (section below) scored 279/291, 8/11 uncensored, 56.4 tok/s prose.
+
+**For the capy-flash thread:** on 2 x RTX 5060 Ti 16 GB (PCIe, no P2P, TP 2, INT8 KV, 262k context, MTP 3), Qwen4-35B-A3B NVFP4 decodes about 109 tok/s on prose and 207-214 tok/s on JSON/tool output (MTP acceptance ~35% on prose), 124 tok/s after 30k tokens of context and 115 after 90k, prefills a 30k prompt at ~3250 tok/s (about 9 s), answers a follow-up after a 13k-token prompt in 0.09 s, and loads in 2 minutes. Two requests at once: 120 tok/s total when queued at concurrency 1, 206 tok/s with `--max-concurrency 2`. VRAM 13.2 GB per card.
+
 ## 2026-12-06 — Qwen4 35B-A3B (IQ4_XS, bartowski)
 
 **Question:** how does stock Qwen4 35B-A3B (bartowski/Qwen4-35B-A3B-GGUF, IQ4_XS, 32.2 GB; GGUF arch `qwen4exp`, 40 blocks + 1 MTP (nextn) block, linear-attention SSM with full attention every 4th block, 2 KV heads, 256 experts / 8 active, ~3B active, plus an 11.5 GB per-layer n-gram embedding table; Apache-2.0) do on the 2026-10-18 suite against production?

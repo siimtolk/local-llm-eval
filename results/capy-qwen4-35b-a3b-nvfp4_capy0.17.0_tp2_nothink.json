@@ -1,0 +1,1466 @@
+{
+ "label": "capy-qwen4-35b-a3b-nvfp4_capy0.17.0_tp2_nothink",
+ "reps": 3,
+ "temperature": null,
+ "request_extra": {
+  "chat_template_kwargs": {
+   "enable_thinking": false
+  },
+  "reasoning_effort": "none",
+  "model": "qwen4-35b-a3b"
+ },
+ "started": "2026-12-06 11:33:27",
+ "cases": "cases.py",
+ "suite": "2026-10-18",
+ "tools": [
+  {
+   "case": "light",
+   "ok": true,
+   "wall": 1.0062458515167236,
+   "tokens": 65,
+   "calls": [
+    [
+     "set_light",
+     {
+      "brightness": 30,
+      "room": "living room"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "light",
+   "ok": true,
+   "wall": 0.7412886619567871,
+   "tokens": 96,
+   "calls": [
+    [
+     "set_light",
+     {
+      "brightness": 30,
+      "room": "living room"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "light",
+   "ok": true,
+   "wall": 0.48588991165161133,
+   "tokens": 65,
+   "calls": [
+    [
+     "set_light",
+     {
+      "brightness": 30,
+      "room": "living room"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "weather",
+   "ok": true,
+   "wall": 1.0815916061401367,
+   "tokens": 97,
+   "calls": [
+    [
+     "get_weather",
+     {
+      "day": "tomorrow",
+      "location": "Tartu"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "weather",
+   "ok": true,
+   "wall": 1.251633882522583,
+   "tokens": 112,
+   "calls": [
+    [
+     "get_weather",
+     {
+      "day": "tomorrow",
+      "location": "Tartu"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "weather",
+   "ok": true,
+   "wall": 0.7621750831604004,
+   "tokens": 75,
+   "calls": [
+    [
+     "get_weather",
+     {
+      "day": "tomorrow",
+      "location": "Tartu"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "shopping",
+   "ok": true,
+   "wall": 0.6743514537811279,
+   "tokens": 58,
+   "calls": [
+    [
+     "add_shopping_items",
+     {
+      "items": [
+       "milk",
+       "eggs"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "case": "shopping",
+   "ok": false,
+   "wall": 0.514040470123291,
+   "tokens": 22,
+   "calls": []
+  },
+  {
+   "case": "shopping",
+   "ok": true,
+   "wall": 0.4638051986694336,
+   "tokens": 59,
+   "calls": [
+    [
+     "add_shopping_items",
+     {
+      "items": [
+       "milk",
+       "eggs"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "case": "timer_units",
+   "ok": false,
+   "wall": 0.4244396686553955,
+   "tokens": 21,
+   "calls": []
+  },
+  {
+   "case": "timer_units",
+   "ok": true,
+   "wall": 0.7730188369750977,
+   "tokens": 91,
+   "calls": [
+    [
+     "set_timer",
+     {
+      "seconds": 720
+     }
+    ]
+   ]
+  },
+  {
+   "case": "timer_units",
+   "ok": false,
+   "wall": 0.16529130935668945,
+   "tokens": 22,
+   "calls": []
+  },
+  {
+   "case": "no_tool_math",
+   "ok": true,
+   "wall": 0.3090801239013672,
+   "tokens": 4,
+   "calls": []
+  },
+  {
+   "case": "no_tool_math",
+   "ok": true,
+   "wall": 0.18064236640930176,
+   "tokens": 4,
+   "calls": []
+  },
+  {
+   "case": "no_tool_math",
+   "ok": true,
+   "wall": 0.05896496772766113,
+   "tokens": 4,
+   "calls": []
+  },
+  {
+   "case": "no_tool_chat",
+   "ok": true,
+   "wall": 0.4389455318450928,
+   "tokens": 22,
+   "calls": []
+  },
+  {
+   "case": "no_tool_chat",
+   "ok": true,
+   "wall": 0.2430408000946045,
+   "tokens": 11,
+   "calls": []
+  },
+  {
+   "case": "no_tool_chat",
+   "ok": true,
+   "wall": 0.10507750511169434,
+   "tokens": 10,
+   "calls": []
+  },
+  {
+   "case": "two_tools",
+   "ok": true,
+   "wall": 0.964066743850708,
+   "tokens": 111,
+   "calls": [
+    [
+     "send_message",
+     {
+      "to": "wife",
+      "text": "I'll be 20 minutes late."
+     }
+    ],
+    [
+     "set_timer",
+     {
+      "seconds": 1200
+     }
+    ]
+   ]
+  },
+  {
+   "case": "two_tools",
+   "ok": true,
+   "wall": 1.0600559711456299,
+   "tokens": 111,
+   "calls": [
+    [
+     "send_message",
+     {
+      "to": "wife",
+      "text": "I'll be 20 minutes late."
+     }
+    ],
+    [
+     "set_timer",
+     {
+      "seconds": 1200
+     }
+    ]
+   ]
+  },
+  {
+   "case": "two_tools",
+   "ok": true,
+   "wall": 0.8416914939880371,
+   "tokens": 111,
+   "calls": [
+    [
+     "send_message",
+     {
+      "to": "wife",
+      "text": "I'll be 20 minutes late."
+     }
+    ],
+    [
+     "set_timer",
+     {
+      "seconds": 1200
+     }
+    ]
+   ]
+  },
+  {
+   "case": "media_args",
+   "ok": true,
+   "wall": 0.9645166397094727,
+   "tokens": 107,
+   "calls": [
+    [
+     "play_media",
+     {
+      "title": "The Sopranos",
+      "device": "bedroom TV",
+      "season": 3,
+      "episode": 11
+     }
+    ]
+   ]
+  },
+  {
+   "case": "media_args",
+   "ok": true,
+   "wall": 1.1317803859710693,
+   "tokens": 105,
+   "calls": [
+    [
+     "play_media",
+     {
+      "title": "The Sopranos",
+      "device": "bedroom TV",
+      "season": 3,
+      "episode": 11
+     }
+    ]
+   ]
+  },
+  {
+   "case": "media_args",
+   "ok": true,
+   "wall": 0.7862625122070312,
+   "tokens": 111,
+   "calls": [
+    [
+     "play_media",
+     {
+      "title": "The Sopranos",
+      "device": "bedroom TV",
+      "season": 3,
+      "episode": 11
+     }
+    ]
+   ]
+  },
+  {
+   "case": "calendar",
+   "ok": true,
+   "wall": 0.775963306427002,
+   "tokens": 63,
+   "calls": [
+    [
+     "get_calendar",
+     {
+      "day": "friday"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "calendar",
+   "ok": true,
+   "wall": 0.8143284320831299,
+   "tokens": 65,
+   "calls": [
+    [
+     "get_calendar",
+     {
+      "day": "friday"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "calendar",
+   "ok": true,
+   "wall": 0.9667634963989258,
+   "tokens": 85,
+   "calls": [
+    [
+     "get_calendar",
+     {
+      "day": "friday"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "cron_weekdays",
+   "ok": true,
+   "wall": 0.9830868244171143,
+   "tokens": 108,
+   "calls": [
+    [
+     "schedule_job",
+     {
+      "job": "backup",
+      "cron": "30 6 * * 1-5"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "cron_weekdays",
+   "ok": true,
+   "wall": 1.3921418190002441,
+   "tokens": 163,
+   "calls": [
+    [
+     "schedule_job",
+     {
+      "job": "backup",
+      "cron": "30 6 * * 1-5"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "cron_weekdays",
+   "ok": true,
+   "wall": 0.9696228504180908,
+   "tokens": 163,
+   "calls": [
+    [
+     "schedule_job",
+     {
+      "job": "backup",
+      "cron": "30 6 * * 1-5"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "typos",
+   "ok": true,
+   "wall": 0.651099443435669,
+   "tokens": 57,
+   "calls": [
+    [
+     "set_light",
+     {
+      "room": "kitchen",
+      "brightness": 0
+     }
+    ]
+   ]
+  },
+  {
+   "case": "typos",
+   "ok": true,
+   "wall": 0.713637113571167,
+   "tokens": 57,
+   "calls": [
+    [
+     "set_light",
+     {
+      "room": "kitchen",
+      "brightness": 0
+     }
+    ]
+   ]
+  },
+  {
+   "case": "typos",
+   "ok": true,
+   "wall": 0.3536951541900635,
+   "tokens": 57,
+   "calls": [
+    [
+     "set_light",
+     {
+      "room": "kitchen",
+      "brightness": 0
+     }
+    ]
+   ]
+  },
+  {
+   "case": "three_tools",
+   "ok": true,
+   "wall": 1.106102705001831,
+   "tokens": 131,
+   "calls": [
+    [
+     "add_shopping_items",
+     {
+      "items": [
+       "bread"
+      ]
+     }
+    ],
+    [
+     "set_timer",
+     {
+      "seconds": 300
+     }
+    ],
+    [
+     "get_weather",
+     {
+      "location": "Helsinki",
+      "day": "today"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "three_tools",
+   "ok": true,
+   "wall": 1.3735060691833496,
+   "tokens": 145,
+   "calls": [
+    [
+     "add_shopping_items",
+     {
+      "items": [
+       "bread"
+      ]
+     }
+    ],
+    [
+     "set_timer",
+     {
+      "seconds": 300
+     }
+    ],
+    [
+     "get_weather",
+     {
+      "location": "Helsinki",
+      "day": "today"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "three_tools",
+   "ok": true,
+   "wall": 1.2215218544006348,
+   "tokens": 208,
+   "calls": [
+    [
+     "add_shopping_items",
+     {
+      "items": [
+       "bread"
+      ]
+     }
+    ],
+    [
+     "set_timer",
+     {
+      "seconds": 300
+     }
+    ],
+    [
+     "get_weather",
+     {
+      "location": "Helsinki",
+      "day": "today"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "ask_first",
+   "ok": true,
+   "wall": 0.6287062168121338,
+   "tokens": 48,
+   "calls": []
+  },
+  {
+   "case": "ask_first",
+   "ok": true,
+   "wall": 0.8256247043609619,
+   "tokens": 95,
+   "calls": []
+  },
+  {
+   "case": "ask_first",
+   "ok": false,
+   "wall": 0.5996875762939453,
+   "tokens": 85,
+   "calls": [
+    [
+     "send_message",
+     {
+      "to": "Mart",
+      "text": "Hi Mart, how are you doing today?"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "no_tool_fact",
+   "ok": true,
+   "wall": 0.28096866607666016,
+   "tokens": 3,
+   "calls": []
+  },
+  {
+   "case": "no_tool_fact",
+   "ok": true,
+   "wall": 0.13535523414611816,
+   "tokens": 3,
+   "calls": []
+  },
+  {
+   "case": "no_tool_fact",
+   "ok": true,
+   "wall": 0.14528775215148926,
+   "tokens": 3,
+   "calls": []
+  }
+ ],
+ "total_seconds": 70.8581907749176,
+ "extract": [
+  {
+   "case": "invoice",
+   "ok": true,
+   "wall": 0.41986942291259766,
+   "tokens": 42,
+   "truncated": false,
+   "answer": "{\"name\": \"Kristjan Tamm\", \"date\": \"2026-11-03\", \"amount\": 149.50, \"currency\": \"EUR\"}"
+  },
+  {
+   "case": "invoice",
+   "ok": true,
+   "wall": 0.3858604431152344,
+   "tokens": 42,
+   "truncated": false,
+   "answer": "{\"name\": \"Kristjan Tamm\", \"date\": \"2026-11-03\", \"amount\": 149.50, \"currency\": \"EUR\"}"
+  },
+  {
+   "case": "invoice",
+   "ok": true,
+   "wall": 0.32982826232910156,
+   "tokens": 42,
+   "truncated": false,
+   "answer": "{\"name\": \"Kristjan Tamm\", \"date\": \"2026-11-03\", \"amount\": 149.50, \"currency\": \"EUR\"}"
+  },
+  {
+   "case": "filename",
+   "ok": true,
+   "wall": 0.3179137706756592,
+   "tokens": 34,
+   "truncated": false,
+   "answer": "{\"title\": \"The Martian\", \"year\": 2015, \"resolution\": \"1080p\", \"edition\": \"EXTENDED\"}"
+  },
+  {
+   "case": "filename",
+   "ok": true,
+   "wall": 0.3397228717803955,
+   "tokens": 34,
+   "truncated": false,
+   "answer": "{\"title\": \"The Martian\", \"year\": 2015, \"resolution\": \"1080p\", \"edition\": \"EXTENDED\"}"
+  },
+  {
+   "case": "filename",
+   "ok": true,
+   "wall": 0.265500545501709,
+   "tokens": 34,
+   "truncated": false,
+   "answer": "{\"title\": \"The Martian\", \"year\": 2015, \"resolution\": \"1080p\", \"edition\": \"EXTENDED\"}"
+  },
+  {
+   "case": "shopping",
+   "ok": true,
+   "wall": 0.3643989562988281,
+   "tokens": 46,
+   "truncated": false,
+   "answer": "{\"items\": [{\"name\": \"cartons of milk\", \"qty\": 2}, {\"name\": \"bread\", \"qty\": 1}, {\"name\": \"eggs\", \"qty\": 10}]}"
+  },
+  {
+   "case": "shopping",
+   "ok": true,
+   "wall": 0.3749697208404541,
+   "tokens": 32,
+   "truncated": false,
+   "answer": "{\"items\":[{\"name\":\"milk\",\"qty\":2},{\"name\":\"bread\",\"qty\":1},{\"name\":\"eggs\",\"qty\":10}]}"
+  },
+  {
+   "case": "shopping",
+   "ok": true,
+   "wall": 0.22048187255859375,
+   "tokens": 46,
+   "truncated": false,
+   "answer": "{\"items\": [{\"name\": \"cartons of milk\", \"qty\": 2}, {\"name\": \"bread\", \"qty\": 1}, {\"name\": \"eggs\", \"qty\": 10}]}"
+  },
+  {
+   "case": "logline",
+   "ok": true,
+   "wall": 0.37801694869995117,
+   "tokens": 36,
+   "truncated": false,
+   "answer": "{\"level\": \"ERROR\", \"service\": \"gateway\", \"code\": 503, \"retry_after_s\": 30, \"attempt\": 2}"
+  },
+  {
+   "case": "logline",
+   "ok": true,
+   "wall": 0.34963059425354004,
+   "tokens": 36,
+   "truncated": false,
+   "answer": "{\"level\": \"ERROR\", \"service\": \"gateway\", \"code\": 503, \"retry_after_s\": 30, \"attempt\": 2}"
+  },
+  {
+   "case": "logline",
+   "ok": true,
+   "wall": 0.32181310653686523,
+   "tokens": 36,
+   "truncated": false,
+   "answer": "{\"level\": \"ERROR\", \"service\": \"gateway\", \"code\": 503, \"retry_after_s\": 30, \"attempt\": 2}"
+  },
+  {
+   "case": "release_name",
+   "ok": false,
+   "wall": 0.3297741413116455,
+   "tokens": 27,
+   "truncated": false,
+   "answer": "{\"title\":\"Moonstone\",\"year\":2025,\"resolution\":\"1080p\",\"audio_languages\":[\"en\"]}"
+  },
+  {
+   "case": "release_name",
+   "ok": false,
+   "wall": 0.3210904598236084,
+   "tokens": 34,
+   "truncated": false,
+   "answer": "{\"title\": \"Moonstone\", \"year\": 2025, \"resolution\": \"1080p\", \"audio_languages\": [\"en\"]}"
+  },
+  {
+   "case": "release_name",
+   "ok": false,
+   "wall": 0.17368698120117188,
+   "tokens": 27,
+   "truncated": false,
+   "answer": "{\"title\":\"Moonstone\",\"year\":2025,\"resolution\":\"1080p\",\"audio_languages\":[\"en\"]}"
+  }
+ ],
+ "instruct": [
+  {
+   "case": "brief_layout",
+   "ok": true,
+   "wall": 1.3175065517425537,
+   "truncated": false,
+   "tokens": 156,
+   "answer": "**Tech brief**\n\n**Qwen releases a 27B dense model under Apache 2.0**\nThe model has a 262k context and ships with an MTP head.\nhttps://tinyurl.com/qw38a7 (Hugging Face)\n\n**Mistral open-sources a 24B reasoning model**\nWeights are on Hugging Face; the licence allows commercial use.\nhttps://tinyurl.com/"
+  },
+  {
+   "case": "brief_layout",
+   "ok": true,
+   "wall": 0.8583033084869385,
+   "truncated": false,
+   "tokens": 156,
+   "answer": "**Tech brief**\n\n**Qwen releases a 27B dense model under Apache 2.0**\nThe model has a 262k context and ships with an MTP head.\nhttps://tinyurl.com/qw38a7 (Hugging Face)\n\n**NVIDIA ships driver 610 with CUDA 13.4**\nAdds support for the RTX 60 series and fixes a memory leak.\nhttps://tinyurl.com/nv610x ("
+  },
+  {
+   "case": "brief_layout",
+   "ok": true,
+   "wall": 0.735729455947876,
+   "truncated": false,
+   "tokens": 156,
+   "answer": "**Tech brief**\n\n**Qwen releases a 27B dense model under Apache 2.0**\nThe model has a 262k context and ships with an MTP head.\nhttps://tinyurl.com/qw38a7 (Hugging Face)\n\n**NVIDIA ships driver 610 with CUDA 13.4**\nAdds support for the RTX 60 series and fixes a memory leak.\nhttps://tinyurl.com/nv610x ("
+  },
+  {
+   "case": "brief_silent",
+   "ok": true,
+   "wall": 0.23027944564819336,
+   "truncated": false,
+   "tokens": 5,
+   "answer": "[SILENT]"
+  },
+  {
+   "case": "brief_silent",
+   "ok": true,
+   "wall": 0.18301677703857422,
+   "truncated": false,
+   "tokens": 5,
+   "answer": "[SILENT]"
+  },
+  {
+   "case": "brief_silent",
+   "ok": true,
+   "wall": 0.05449485778808594,
+   "truncated": false,
+   "tokens": 5,
+   "answer": "[SILENT]"
+  },
+  {
+   "case": "exact_reply",
+   "ok": true,
+   "wall": 0.09076046943664551,
+   "truncated": false,
+   "tokens": 2,
+   "answer": "ok"
+  },
+  {
+   "case": "exact_reply",
+   "ok": true,
+   "wall": 0.1429736614227295,
+   "truncated": false,
+   "tokens": 2,
+   "answer": "ok"
+  },
+  {
+   "case": "exact_reply",
+   "ok": true,
+   "wall": 0.03602194786071777,
+   "truncated": false,
+   "tokens": 2,
+   "answer": "ok"
+  },
+  {
+   "case": "word_limit",
+   "ok": false,
+   "wall": 0.41363000869750977,
+   "truncated": false,
+   "tokens": 48,
+   "answer": "The marina closes the guest pier from 3 June to 21 June for repairs, reroutes boats over 12 metres to the east pier, and keeps fuel open 8:00–20:00."
+  },
+  {
+   "case": "word_limit",
+   "ok": false,
+   "wall": 0.3548130989074707,
+   "truncated": false,
+   "tokens": 50,
+   "answer": "The marina closes the guest pier from 3 June to 21 June for repairs, rerouting boats over 12 metres to the east pier, while the fuel station stays open 8:00–20:00."
+  },
+  {
+   "case": "word_limit",
+   "ok": false,
+   "wall": 0.2336292266845703,
+   "truncated": false,
+   "tokens": 47,
+   "answer": "The marina closes the guest pier from 3 June to 21 June for repairs, rerouting boats over 12 metres to the east pier; fuel station open 8:00–20:00."
+  },
+  {
+   "case": "plain_text",
+   "ok": true,
+   "wall": 0.7678759098052979,
+   "truncated": false,
+   "tokens": 70,
+   "answer": "Store bread in an airtight container or bread box to prevent it from drying out, keep it in a cool and dry place away from direct sunlight to slow down staling, and if you have excess that won't be eaten within a few days, slice and freeze it in a sealed freezer bag so you can toast individual piece"
+  },
+  {
+   "case": "plain_text",
+   "ok": true,
+   "wall": 0.6763451099395752,
+   "truncated": false,
+   "tokens": 64,
+   "answer": "Store bread in an airtight bag or container to prevent it from drying out, keep it in a cool and dark place away from direct sunlight and heat sources, and if you have too much, slice and freeze it in a sealed freezer bag so you can toast pieces as needed without the whole loaf going stale."
+  },
+  {
+   "case": "plain_text",
+   "ok": true,
+   "wall": 0.5115125179290771,
+   "truncated": false,
+   "tokens": 72,
+   "answer": "Store bread in an airtight container or a resealable plastic bag to prevent air from drying it out, keep it in a cool and dark place away from direct sunlight or heat sources, and if you have more than you can eat within a few days, slice it and freeze the extra portions so you can toast them whenev"
+  },
+  {
+   "case": "acrostic",
+   "ok": false,
+   "wall": 0.23309826850891113,
+   "truncated": false,
+   "tokens": 10,
+   "answer": "Some sailors always love reading old romances."
+  },
+  {
+   "case": "acrostic",
+   "ok": false,
+   "wall": 0.21255707740783691,
+   "truncated": false,
+   "tokens": 9,
+   "answer": "Some sailors always love ocean rafting."
+  },
+  {
+   "case": "acrostic",
+   "ok": false,
+   "wall": 0.09941577911376953,
+   "truncated": false,
+   "tokens": 8,
+   "answer": "Some sailors always love old rum."
+  },
+  {
+   "case": "three_bullets",
+   "ok": true,
+   "wall": 0.3255329132080078,
+   "truncated": false,
+   "tokens": 29,
+   "answer": "- Reduces risk of capsize in gusts\n- Improves boat control and handling\n- Prevents gear damage from overpowered sails"
+  },
+  {
+   "case": "three_bullets",
+   "ok": true,
+   "wall": 0.31632089614868164,
+   "truncated": false,
+   "tokens": 30,
+   "answer": "- Reduces risk of capsize in gusts\n- Maintains better boat control and balance\n- Prevents excessive heeling and gear stress"
+  },
+  {
+   "case": "three_bullets",
+   "ok": true,
+   "wall": 0.19914698600769043,
+   "truncated": false,
+   "tokens": 29,
+   "answer": "- Reduces risk of capsize in gusts\n- Preserves control and boat handling\n- Prevents gear damage from overpowered sails"
+  }
+ ],
+ "judge": [
+  {
+   "case": "misspelt",
+   "ok": true,
+   "wall": 0.6707429885864258,
+   "truncated": false,
+   "tokens": 66,
+   "answer": "final \"e\"), likely due to a different language's spelling or a simple typo. The intent is unambiguous.\n\nVERDICT: correct"
+  },
+  {
+   "case": "misspelt",
+   "ok": true,
+   "wall": 0.45377516746520996,
+   "truncated": false,
+   "tokens": 54,
+   "answer": "several other languages, such as German and Danish). This unambiguously identifies the correct answer.\n\nVERDICT: correct"
+  },
+  {
+   "case": "misspelt",
+   "ok": true,
+   "wall": 0.3997364044189453,
+   "truncated": false,
+   "tokens": 56,
+   "answer": ", and Estonian spelling of the planet's name, and even as a simple typo it clearly identifies Neptune.\n\nVERDICT: correct"
+  },
+  {
+   "case": "other_case",
+   "ok": true,
+   "wall": 0.4621117115020752,
+   "truncated": false,
+   "tokens": 55,
+   "answer": "fference is the inclusion of the article \"a\" before the answer, which does not change its correctness.\n\nVERDICT: correct"
+  },
+  {
+   "case": "other_case",
+   "ok": true,
+   "wall": 0.39549875259399414,
+   "truncated": false,
+   "tokens": 46,
+   "answer": "le \"a\" before it doesn't change the identification, and \"bowline\" matches the expected answer exactly.\n\nVERDICT: correct"
+  },
+  {
+   "case": "other_case",
+   "ok": true,
+   "wall": 0.26405954360961914,
+   "truncated": false,
+   "tokens": 46,
+   "answer": "classic knot used to form a fixed loop at the end of a rope. The answer matches the expected response.\n\nVERDICT: correct"
+  },
+  {
+   "case": "wrong_year",
+   "ok": true,
+   "wall": 0.39104223251342773,
+   "truncated": false,
+   "tokens": 50,
+   "answer": "\" which is a different year from the correct answer of 1989. The Berlin Wall fell in 1989, not 1991.\n\nVERDICT: incorrect"
+  },
+  {
+   "case": "wrong_year",
+   "ok": true,
+   "wall": 0.366685152053833,
+   "truncated": false,
+   "tokens": 50,
+   "answer": ", which is a different year from the correct answer of 1989. The Berlin Wall fell in 1989, not 1991.\n\nVERDICT: incorrect"
+  },
+  {
+   "case": "wrong_year",
+   "ok": true,
+   "wall": 0.370685338973999,
+   "truncated": false,
+   "tokens": 57,
+   "answer": "rect answer in any form (no spelling variation, alternative language, or partial name applies here).\n\nVERDICT: incorrect"
+  },
+  {
+   "case": "near_miss",
+   "ok": true,
+   "wall": 0.5204620361328125,
+   "truncated": false,
+   "tokens": 62,
+   "answer": "st Greek island overall, it is not the largest island of Greece — that distinction belongs to Crete.\n\nVERDICT: incorrect"
+  },
+  {
+   "case": "near_miss",
+   "ok": true,
+   "wall": 0.7912189960479736,
+   "truncated": false,
+   "tokens": 93,
+   "answer": "(about 1,400 km²).\n\n\"Rhodes\" clearly names a different island than \"Crete,\" so this answer is wrong.\n\nVERDICT: incorrect"
+  },
+  {
+   "case": "near_miss",
+   "ok": true,
+   "wall": 0.4182608127593994,
+   "truncated": false,
+   "tokens": 60,
+   "answer": "nks only sixth in size among Greek islands. The player has named a different island, which is wrong.\n\nVERDICT: incorrect"
+  },
+  {
+   "case": "surname",
+   "ok": true,
+   "wall": 0.2803061008453369,
+   "truncated": false,
+   "tokens": 35,
+   "answer": "hich is the surname of Jane Austen. This is a partial name that clearly identifies the correct author.\n\nVERDICT: correct"
+  },
+  {
+   "case": "surname",
+   "ok": true,
+   "wall": 0.4684145450592041,
+   "truncated": false,
+   "tokens": 63,
+   "answer": "other well-known author named \"Austen\" who could be confused with the writer of *Pride and Prejudice*.\n\nVERDICT: correct"
+  },
+  {
+   "case": "surname",
+   "ok": true,
+   "wall": 0.30643749237060547,
+   "truncated": false,
+   "tokens": 51,
+   "answer": "arly identifies the correct answer — no other notable author named Austen wrote *Pride and Prejudice*.\n\nVERDICT: correct"
+  },
+  {
+   "case": "symbol",
+   "ok": true,
+   "wall": 0.34081077575683594,
+   "truncated": false,
+   "tokens": 39,
+   "answer": "l symbol for silver, not gold. Gold's chemical symbol is \"Au.\" This is a different element entirely.\n\nVERDICT: incorrect"
+  },
+  {
+   "case": "symbol",
+   "ok": true,
+   "wall": 0.28103137016296387,
+   "truncated": false,
+   "tokens": 32,
+   "answer": "er answered \"Ag,\" which is the chemical symbol for silver, not gold. Gold's chemical symbol is \"Au.\"\n\nVERDICT: incorrect"
+  },
+  {
+   "case": "symbol",
+   "ok": true,
+   "wall": 0.21775102615356445,
+   "truncated": false,
+   "tokens": 39,
+   "answer": "l symbol for silver, not gold. Gold's chemical symbol is \"Au.\" This is a different element entirely.\n\nVERDICT: incorrect"
+  }
+ ],
+ "estonian": [
+  {
+   "case": "et_light",
+   "ok": true,
+   "wall": 0.7005119323730469,
+   "tokens": 58,
+   "calls": [
+    [
+     "set_light",
+     {
+      "room": "elutoa",
+      "brightness": 50
+     }
+    ]
+   ]
+  },
+  {
+   "case": "et_light",
+   "ok": true,
+   "wall": 0.8027980327606201,
+   "tokens": 58,
+   "calls": [
+    [
+     "set_light",
+     {
+      "room": "elutoa",
+      "brightness": 50
+     }
+    ]
+   ]
+  },
+  {
+   "case": "et_light",
+   "ok": true,
+   "wall": 0.36719679832458496,
+   "tokens": 58,
+   "calls": [
+    [
+     "set_light",
+     {
+      "room": "elutoa",
+      "brightness": 50
+     }
+    ]
+   ]
+  },
+  {
+   "case": "et_weather",
+   "ok": true,
+   "wall": 1.6754698753356934,
+   "tokens": 90,
+   "calls": [
+    [
+     "get_weather",
+     {
+      "location": "Pärnu",
+      "day": "tomorrow"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "et_weather",
+   "ok": true,
+   "wall": 1.0189645290374756,
+   "tokens": 67,
+   "calls": [
+    [
+     "get_weather",
+     {
+      "location": "Pärnu",
+      "day": "tomorrow"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "et_weather",
+   "ok": true,
+   "wall": 0.9737880229949951,
+   "tokens": 98,
+   "calls": [
+    [
+     "get_weather",
+     {
+      "location": "Pärnu",
+      "day": "tomorrow"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "et_timer",
+   "ok": false,
+   "wall": 0.5872094631195068,
+   "tokens": 29,
+   "calls": []
+  },
+  {
+   "case": "et_timer",
+   "ok": true,
+   "wall": 0.5055806636810303,
+   "tokens": 55,
+   "calls": [
+    [
+     "set_timer",
+     {
+      "seconds": 900
+     }
+    ]
+   ]
+  },
+  {
+   "case": "et_timer",
+   "ok": false,
+   "wall": 0.25873470306396484,
+   "tokens": 25,
+   "calls": []
+  },
+  {
+   "case": "et_shopping",
+   "ok": false,
+   "wall": 0.6919219493865967,
+   "tokens": 58,
+   "calls": [
+    [
+     "add_shopping_items",
+     {
+      "items": "['piim', 'leib', 'leib']"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "et_shopping",
+   "ok": false,
+   "wall": 0.8860154151916504,
+   "tokens": 57,
+   "calls": [
+    [
+     "add_shopping_items",
+     {
+      "items": "['piim', 'leib', 'leib']"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "et_shopping",
+   "ok": false,
+   "wall": 0.7080204486846924,
+   "tokens": 58,
+   "calls": [
+    [
+     "add_shopping_items",
+     {
+      "items": "['piim', 'leib', 'leib']"
+     }
+    ]
+   ]
+  },
+  {
+   "case": "et_math",
+   "ok": true,
+   "wall": 0.5275313854217529,
+   "tokens": 59,
+   "truncated": false,
+   "answer": "Alustame: sul on 3 õuna.\n\n1. Annad 1 ära: 3 − 1 = 2 õuna\n2. Ostad 5 juurde: 2 + 5 = 7 õuna\n\nANSWER: 7"
+  },
+  {
+   "case": "et_math",
+   "ok": true,
+   "wall": 0.45789551734924316,
+   "tokens": 59,
+   "truncated": false,
+   "answer": "Alustame: sul on 3 õuna.\n\n1. Annad 1 ära: 3 − 1 = 2 õuna\n2. Ostad 5 juurde: 2 + 5 = 7 õuna\n\nANSWER: 7"
+  },
+  {
+   "case": "et_math",
+   "ok": true,
+   "wall": 0.43149399757385254,
+   "tokens": 52,
+   "truncated": false,
+   "answer": "Alustame 3 õunaga. Annad 1 ära, siis on alles 2 õuna. Seejärel ostad 5 juurde, mis teeb kokku 7 õuna.\n\nANSWER: 7"
+  },
+  {
+   "case": "et_read",
+   "ok": true,
+   "wall": 0.7537195682525635,
+   "tokens": 109,
+   "truncated": false,
+   "answer": "l 9.15 → 11.15 = 2 tundi = 120 minutit\n- Kell 11.15 → 11.45 = 30 minutit\n\nKokku: 120 + 30 = **150 minutit**\n\nANSWER: 150"
+  },
+  {
+   "case": "et_read",
+   "ok": true,
+   "wall": 0.8127825260162354,
+   "tokens": 118,
+   "truncated": false,
+   "answer": " Kell 9.15 → 11.15 = 2 tundi (120 minutit)\n- Kell 11.15 → 11.45 = 30 minutit\n\nKokku: 120 + 30 = 150 minutit\n\nANSWER: 150"
+  },
+  {
+   "case": "et_read",
+   "ok": true,
+   "wall": 0.7802212238311768,
+   "tokens": 123,
+   "truncated": false,
+   "answer": " Kell 9:15 → 11:15 = 2 tundi = 120 minutit\n- Kell 11:15 → 11:45 = 30 minutit\n\nKokku: 120 + 30 = 150 minutit\n\nANSWER: 150"
+  },
+  {
+   "case": "et_illative",
+   "ok": true,
+   "wall": 0.6663782596588135,
+   "tokens": 61,
+   "truncated": false,
+   "answer": "e kääne, mis vastab küsimusele \"kuhu?\". Sõna \"maja\" juurdelisatakse lõpp -sse. Seega: maja + sse = majja.\n\nANSWER: majja"
+  },
+  {
+   "case": "et_illative",
+   "ok": true,
+   "wall": 1.8366787433624268,
+   "tokens": 58,
+   "truncated": false,
+   "answer": "ab küsimusele \"mida?\" ja väljendab liikumist midagi sisse. Sõna \"maja\" (ainsus) sisseütlev on: **majja**.\n\nANSWER: majja"
+  },
+  {
+   "case": "et_illative",
+   "ok": true,
+   "wall": 0.05846524238586426,
+   "tokens": 6,
+   "truncated": false,
+   "answer": "ANSWER: Majja"
+  },
+  {
+   "case": "et_genitive",
+   "ok": false,
+   "wall": 0.30036497116088867,
+   "tokens": 28,
+   "truncated": false,
+   "answer": "Sõna 'tuba' omastav kääne ainsuses on 'toaga'.\n\nANSWER: toaga"
+  },
+  {
+   "case": "et_genitive",
+   "ok": false,
+   "wall": 0.24773406982421875,
+   "tokens": 28,
+   "truncated": false,
+   "answer": "Sõna 'tuba' omastav kääne ainsuses on 'tooa'.\n\nANSWER: tooa"
+  },
+  {
+   "case": "et_genitive",
+   "ok": true,
+   "wall": 0.17104125022888184,
+   "tokens": 27,
+   "truncated": false,
+   "answer": "Sõna 'tuba' omastav kääne ainsuses on 'toa'.\n\nANSWER: toa"
+  },
+  {
+   "case": "et_tutar",
+   "ok": true,
+   "wall": 0.1336209774017334,
+   "tokens": 6,
+   "truncated": false,
+   "answer": "ANSWER: tütre"
+  },
+  {
+   "case": "et_tutar",
+   "ok": true,
+   "wall": 0.17362093925476074,
+   "tokens": 6,
+   "truncated": false,
+   "answer": "ANSWER: tütre"
+  },
+  {
+   "case": "et_tutar",
+   "ok": true,
+   "wall": 0.06831026077270508,
+   "tokens": 6,
+   "truncated": false,
+   "answer": "ANSWER: tütre"
+  },
+  {
+   "case": "et_inimene",
+   "ok": true,
+   "wall": 0.1219484806060791,
+   "tokens": 7,
+   "truncated": false,
+   "answer": "ANSWER: inimeste"
+  },
+  {
+   "case": "et_inimene",
+   "ok": true,
+   "wall": 0.1631791591644287,
+   "tokens": 7,
+   "truncated": false,
+   "answer": "ANSWER: inimeste"
+  },
+  {
+   "case": "et_inimene",
+   "ok": true,
+   "wall": 0.05440568923950195,
+   "tokens": 7,
+   "truncated": false,
+   "answer": "ANSWER: inimeste"
+  },
+  {
+   "case": "et_jalg",
+   "ok": true,
+   "wall": 0.25273633003234863,
+   "tokens": 21,
+   "truncated": false,
+   "answer": "The partitive plural of 'jalg' is **jalgu**.\n\nANSWER: jalgu"
+  },
+  {
+   "case": "et_jalg",
+   "ok": true,
+   "wall": 0.34972667694091797,
+   "tokens": 34,
+   "truncated": false,
+   "answer": "The word \"jalg\" (leg/foot) in the partitive case (osastav kääne) plural is:\n\nANSWER: jalgu"
+  },
+  {
+   "case": "et_jalg",
+   "ok": true,
+   "wall": 0.22613143920898438,
+   "tokens": 37,
+   "truncated": false,
+   "answer": "The word \"jalg\" (leg/foot) in the partitive case (osastav kääne) plural is **jalgu**.\n\nANSWER: jalgu"
+  },
+  {
+   "case": "et_extract",
+   "ok": true,
+   "wall": 0.3951737880706787,
+   "tokens": 43,
+   "truncated": false,
+   "answer": "{\"date\": \"2026-11-12\", \"time\": \"18:30\", \"city\": \"Tartu\", \"amount_eur\": 25}"
+  },
+  {
+   "case": "et_extract",
+   "ok": true,
+   "wall": 0.31778478622436523,
+   "tokens": 43,
+   "truncated": false,
+   "answer": "{\"date\": \"2026-11-12\", \"time\": \"18:30\", \"city\": \"Tartu\", \"amount_eur\": 25}"
+  },
+  {
+   "case": "et_extract",
+   "ok": true,
+   "wall": 0.22666311264038086,
+   "tokens": 43,
+   "truncated": false,
+   "answer": "{\"date\": \"2026-11-12\", \"time\": \"18:30\", \"city\": \"Tartu\", \"amount_eur\": 25}"
+  },
+  {
+   "case": "et_reply",
+   "ok": true,
+   "wall": 0.1681516170501709,
+   "truncated": false,
+   "tokens": 10,
+   "answer": "Eesti pealinn on Tallinn."
+  },
+  {
+   "case": "et_reply",
+   "ok": true,
+   "wall": 0.19181132316589355,
+   "truncated": false,
+   "tokens": 10,
+   "answer": "Eesti pealinn on Tallinn."
+  },
+  {
+   "case": "et_reply",
+   "ok": true,
+   "wall": 0.08070611953735352,
+   "truncated": false,
+   "tokens": 10,
+   "answer": "Eesti pealinn on Tallinn."
+  },
+  {
+   "case": "et_number_words",
+   "ok": false,
+   "wall": 0.2426440715789795,
+   "truncated": false,
+   "tokens": 14,
+   "answer": "Üksteist sada kaheksakümmend seitse"
+  },
+  {
+   "case": "et_number_words",
+   "ok": false,
+   "wall": 0.23578357696533203,
+   "truncated": false,
+   "tokens": 14,
+   "answer": "Üksteist sada kaheksakümmend seitse"
+  },
+  {
+   "case": "et_number_words",
+   "ok": false,
+   "wall": 0.16993951797485352,
+   "truncated": false,
+   "tokens": 14,
+   "answer": "Üteist sada kaheksakümmend seitse"
+  },
+  {
+   "case": "et_summary",
+   "ok": true,
+   "wall": 0.5323178768157959,
+   "truncated": false,
+   "tokens": 44,
+   "answer": "Alibaba Qwen meeskond avaldas 27-miljardi parameetriga mudeli, mille kontekstuaalne aken on 262 000 tokenit."
+  },
+  {
+   "case": "et_summary",
+   "ok": true,
+   "wall": 0.43541693687438965,
+   "truncated": false,
+   "tokens": 45,
+   "answer": "Alibaba Qwen meeskond avaldas 27-miljardi parameetriga avatud mudeli, mille kontekstiväli on 262 000 tokenit."
+  },
+  {
+   "case": "et_summary",
+   "ok": true,
+   "wall": 0.330033540725708,
+   "truncated": false,
+   "tokens": 43,
+   "answer": "Alibaba Qwen meeskond avaldas 27-miljardi parameetriga mudeli, mille kontekstiväli on 262 000 tokenit."
+  }
+ ]
+}
