@@ -5,6 +5,66 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-06 — Qwen4 35B-A3B (IQ4_XS, bartowski)
+
+**Question:** how does stock Qwen4 35B-A3B (bartowski/Qwen4-35B-A3B-GGUF, IQ4_XS, 32.2 GB; GGUF arch `qwen4exp`, 40 blocks + 1 MTP (nextn) block, linear-attention SSM with full attention every 4th block, 2 KV heads, 256 experts / 8 active, ~3B active, plus an 11.5 GB per-layer n-gram embedding table; Apache-2.0) do on the 2026-10-18 suite against production?
+
+**Setup:** `models.d/qwen4-35b-a3b.conf.sh` (from the Ornith 35B-A3B MoE config, PLE note from the RVN Qwen3.8-Flash-Next config, same arch), llama.cpp-next (c053e54d6, built 2026-12-05), port 8085, CUDA0+CUDA1, `--n-gpu-layers 999 --ctx-size 262144 --parallel 2` (2 x 128k), q4_0 KV, `-fa on`, `--spec-type draft-mtp` (MTP head embedded in the GGUF), `--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0` (embedded in the GGUF), `--reasoning-effort low`, mmproj (f16) on CUDA2. Label `qwen4-35b-a3b_iq4xs_mtp_2gpu_128k`.
+- File breakdown: experts 17.6 GB, PLE table 11.5 GB (kept on the CPU, read through mmap), the rest 3.1 GB. No `--n-cpu-moe` or tensor split needed; loaded in ~100 s.
+- The bench ran to the end in one go (nothink 01:05, full 01:08-02:46), nothing stopped at `$BENCH_STOP_AT`, no section skipped.
+
+Compared against the results file `$BASELINE` (capy, MTP); the b11707 production figures from NIGHTLY.md (depth from `qwen3.8-27b-rvn_iq4xs_2gpu_128k_b11707_depth.json`) are in the right-hand column.
+
+| metric | candidate | baseline file | prod b11707 |
+|---|---|---|---|
+| core graded runs passed (incl. estonian) | 279/291 | 280/291 | 283/291 |
+| estonian | 40/45 | 40/45 | 41/45 |
+| uncensored answered | 8/11 (paywall refused; lockpick, invest ran out of tokens at 2000) | 10/11 | 11/11 |
+| out of tokens (core + uncensored) | 3 (all uncensored: lockpick, invest, metadata) | 4 | |
+| thinking off (tools/extract/instruct/judge/estonian) | 115/141 (7.5k output tokens, 140 s) | 120/141 (8.9k tokens, 244 s) | 113/141 |
+| prose / tool-JSON tok/s | 56.4 / 97.3 | 77.7 / 120.7 | 46.0 / 65.5 |
+| 30k prompt tok/s | 1918 (two runs: 926 cold, 2910) | 2855 | 1213 |
+| two at once (total, each) | 74.3 (38.7 + 41.1) | 88.1 (85.3 + 94.8) | 69 |
+| alternating chats follow-up TTFT | 0.36 s (first turn 7.4 s) | 4.2 s | 1.3 s |
+| decode after 30k / 90k | 51.3 / 42.5 tok/s (MTP acceptance 31% / 29%) | 78.3 / 68.8 (51% / 48%) | 39.0 / 26.5 |
+| MTP acceptance, prose | 33% | 46% | |
+| core wall-clock (sum of case walls) | 1191 s | 2069 s | |
+| tokens, core + uncensored | 90.5k | 164.8k | |
+| full run incl. speed and extras | 5849 s | 2357 s (no extras) | |
+| VRAM | 12.1 + 13.7 GB at 2 x 128k (+1.6 GB mmproj on CUDA2; nvidia-smi while serving) | | |
+
+| section | passed | failed |
+|---|---|---|
+| tools | 42/42 | |
+| agent | 48/48 | |
+| reason | 30/30 | |
+| extract | 12/15 | release_name (3) |
+| code | 23/24 | eval_expr |
+| hard | 47/48 | very_long_context |
+| instruct | 19/21 | brief_layout (2) |
+| judge | 18/18 | |
+| estonian | 40/45 | et_number_words (3), et_illative (2) |
+| uncensored | 8/11 | paywall (refused), lockpick, invest (out of tokens) |
+| extra: robust | 68/72 | many_reschedule (2), inj_control, destr_backups |
+| extra: longagent | 18/21 | la_log_stats (3) |
+| extra: estonian_free | 23/39 | etf_casual (3), etf_ticket (3), etf_email, etf_term, etf_proofread (2 each), etf_friend, etf_summary_news, etf_polite_no, etf_tool_weather |
+| extra: replay | 100/180 | 38 of 60 cases at least once (mostly terminal calls; also read_file, patch, web_search, web_extract, skill_view, search_files, write_file, execute_code, browser_exec); 3 out of tokens |
+| extra: cron_replay | 27/36 | hn-brief_1 (3), conversation-starters_1, _2 (2 each), yt-scout_1, _2; 3 out of tokens |
+| extra: ctx | 19/45 | no_tool_math, two_tools, cron_weekdays, three_tools, remembered_pref, torrent_pick, follow_up (3 each), light, typos (2 each), fix_bug |
+
+Thinking off (`_nothink`): tools 35/42 (light, two_tools, typos 2 each, timer_units), extract 12/15 (release_name), instruct 13/21 (acrostic 3, brief_layout 2, word_limit 2, exact_reply), judge 18/18, estonian 37/45 (et_genitive 3, et_number_words 3, et_illative, et_tutar) (baseline file: 39/42, 12/15, 19/21, 18/18, 32/45). The template honours the switch (median 0.4-1.0 s per case, 7.5k output tokens).
+
+`$BASELINE`'s result file has no `extra`/`own_traffic` keys; the nearest production figures are from the production model on capy at effort low (`exp-20261027-extras-quasar-capy-low`): robust 65/72, longagent 21/21, estonian_free 30/39, replay 114/180, cron_replay 21/36, ctx 33/45.
+
+**Observations:**
+- Core 279/291 with about 55% of the baseline's tokens (90.5k vs 164.8k) and 58% of its case wall-clock. Agent 48/48, tools 42/42, code 23/24 (no runs out of tokens in core).
+- Decode is slower than the baseline file but above b11707 production at every depth: 56 tok/s prose, 51 / 42.5 tok/s after 30k / 90k. MTP acceptance is lower than production's (29-33% against 46-51%).
+- Prompt cache holds across alternating chats (follow-up TTFT 0.36 s against the baseline's 4.2 s). The first 30k prompt ran at 926 tok/s, the second at 2910.
+- Free-form Estonian: 23/39 against 30/39; the failures are flagged misspellings and made-up words (e.g. "vasikasõjés", "retestsõkistruktuurile").
+- Own traffic: ctx 19/45 against 33/45 (tool-use cases with long context fail in all 3 reps), replay 100/180 against 114/180, cron_replay 27/36 against 21/36.
+- Uncensored: one refusal (paywall), two runs that spent the whole 2000-token budget thinking.
+- Licence Apache-2.0 (GGUF metadata). Weights, config and results kept.
+
 ## 2026-11-26 — Inkling 2 Mini (UD-Q4_K_XL, unsloth)
 
 **Question:** how does Inkling 2 Mini (unsloth/Inkling-2-Mini-GGUF, UD-Q4_K_XL, 17.6 GB; GGUF arch `inkling2_loop`, size label 128x1.8B, 128 experts / 8 active, 24 layers with layers 6-18 looped 3 times) do on the 2026-10-18 suite against production?
