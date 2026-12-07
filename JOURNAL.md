@@ -26,7 +26,7 @@ Other bench lines: speed prose 94.8, tool-json 194.1 tok/s, prompt 2871 tok/s; t
 
 **Checks:** none in the spec. **VRAM** while serving: 15057 MiB and 15017 MiB on the two GPUs.
 
-**Observations:** pass count equal to the baseline; prose decode higher, parallel decode lower, long-prompt TTFT unchanged. Production was restored (health ok, one chat completion answered).
+**Observations:** the committed result file has fictional paths, phone numbers and one `/Users/` name from model-echoed test fixtures replaced by placeholders (leak check). Pass count equal to the baseline; prose decode higher, parallel decode lower, long-prompt TTFT unchanged. Production was restored (health ok, one chat completion answered).
 
 ## 2026-12-07 — OpenUncensored Qwen4 35B-A3B Uncensored (IQ4_XS, bartowski)
 
