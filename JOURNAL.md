@@ -5,6 +5,29 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-07 — experiment 20261207-capy-v0172-dflash2-budget-1500: Capy v0.17.2 + DFlash2 artifact, production flags (thinking budget 1500)
+
+**Hypothesis:** same-engine baseline for the thinking-budget comparison: production's settings on the newest capy-flash and the DFlash2 artifact.
+
+**Variant** (script `logs/exp-20261207-capy-v0172-dflash2-budget-1500-serve.sh`, copy of `switch-capy/serve-capy-prod.sh`, not committed): `RELEASE=v0.17.2`; weights `models/capy-qwen3.8-27b-quasar-nvfp4/qwen3_8_27b_quasar_nvfp4_dflash2.ninfer` (DFlash2 drafter). Flags unchanged: `--max-context 131072 --kv-capacity 262144 --max-concurrency 2 --kv-lease-window 0 --default-thinking-budget 1500`. Started first try (no `--kv-capacity` retry needed). Bench sent `reasoning_effort: low`, model `Qwen3.8-27B-QUASAR`. The other run of the pair (budget-3000) had no result yet, so no side-by-side with it.
+
+| metric | variant | baseline (capy 0.7.4) | delta |
+|---|---|---|---|
+| passed | 290 | 290 | +0 |
+| tok_s.prose | 92.72 | 77.7 | +15.02 (x1.19) |
+| tok_s.parallel | 83.09 | 90.02 | -6.92 (x0.92) |
+| ttft.long_prompt | 10.48 s | 10.53 s | -0.05 (x0.995) |
+
+Full run, no section skipped (total 9138 s, no stop at the time limit). Estonian MCP answered.
+
+Extra sections (variant; the baseline has no `extra` key, so no baseline for these yet): robust 70/72, longagent 20/21, estonian_free 31/39, replay 112/180, cron_replay 28/36, ctx 35/45, coding 25/27, deploy 21/21.
+
+Other bench lines: speed prose 94.8, tool-json 194.1 tok/s, prompt 2871 tok/s; two at once 156.1 tok/s total (84.5 + 81.7); decode after 30k 78.4 tok/s (MTP 22%), after 90k 80.9 tok/s (27%).
+
+**Checks:** none in the spec. **VRAM** while serving: 15057 MiB and 15017 MiB on the two GPUs.
+
+**Observations:** pass count equal to the baseline; prose decode higher, parallel decode lower, long-prompt TTFT unchanged. Production was restored (health ok, one chat completion answered).
+
 ## 2026-12-07 — OpenUncensored Qwen4 35B-A3B Uncensored (IQ4_XS, bartowski)
 
 **Question:** how does bartowski's IQ4_XS GGUF of OpenUncensored_Qwen4-35B-A3B-Uncensored (same architecture as the Qwen4-35B-A3B Heretic test) do on the 2026-10-18 suite next to production? Started by hand by the owner outside the night window.
