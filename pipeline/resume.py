@@ -12,7 +12,7 @@ an entry that makes no progress for MAX_STALLED runs is dropped with a log line 
 skipped on this machine every time).
 
 The full suite of a label is speed plus every section of the default case files (bench/cases.py,
-cases_v2.py, cases_private.py); of a `_nothink` label, NOTHINK. Present = stored in the result file (top
+cases_v2.py, cases_private.py, cases_coding.py); of a `_nothink` label, NOTHINK. Present = stored in the result file (top
 level, `extra` or `own_traffic`); a section bench.py listed under `skipped` still counts as missing.
 
   resume.py list
@@ -38,7 +38,7 @@ from pathlib import Path
 import config
 
 ROOT = config.ROOT
-CASE_FILES = ("cases.py", "cases_v2.py", "cases_private.py")
+CASE_FILES = ("cases.py", "cases_v2.py", "cases_private.py", "cases_coding.py")
 NOTHINK = ("tools", "extract", "instruct", "judge", "estonian")  # bench/NIGHTLY.md step 6, thinking off
 LABEL = re.compile(r"[a-z0-9][a-z0-9._-]{1,150}")
 MAX_STALLED = 3

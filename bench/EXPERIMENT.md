@@ -100,8 +100,8 @@ $EXPERIMENTS set <id> failed '<one-sentence reason>'   # when the variant could 
    section). Do not run "extras only" or a subset unless the spec says so. If the run was stopped, say in the journal which sections are
    missing (`$RESUME missing exp-<id>`) and that they run the next night.
    `estonian_free` needs the Estonian MCP (`curl` 8081/8091 must answer); a crash there is a bug, not a skip. Fixed 2026-11-21 (`et_quality`: the spell checker answers `[[...]]`).
-   The default run includes the extra sections (`bench/cases_v2.py`, `bench/cases_private.py`: robust, longagent,
-   estonian_free, replay, cron_replay, ctx). They land under the result file's `extra` key and do
+   The default run includes the extra sections (`bench/cases_v2.py`, `bench/cases_private.py`, `bench/cases_coding.py`: robust, longagent,
+   estonian_free, replay, cron_replay, ctx, coding, deploy). They land under the result file's `extra` key and do
    not touch the core totals. Sections the server cannot run (no Estonian checker,
    no private fixtures) print `skipped`: that is fine, say which in the journal.
    Then run each of the spec's `checks` against the variant server

@@ -4,7 +4,7 @@
     bench/bench.py --label NAME [--base-url URL] [--api-key-file F] [--results-dir D]
                    [--reps 3] [--temperature T] [--thinking on|off] [--reasoning-effort E] [--cases FILE[,FILE]]
                    [--only speed,tools,agent,reason,extract,code,hard,instruct,judge,estonian,uncensored]
-                   (extra sections: --cases bench/cases_v2.py[,bench/cases_private.py] --only robust,longagent,estonian_free,replay,cron_replay,ctx)
+                   (extra sections: --cases bench/cases_v2.py[,bench/cases_private.py][,bench/cases_coding.py] --only robust,longagent,estonian_free,replay,cron_replay,ctx,coding,deploy)
 
 Speed is timed on this side from streamed responses, so it works with any server; llama-server's
 own timings are stored next to it when present. Quality cases (bench/cases.py, or your own file
@@ -185,7 +185,7 @@ def main():
     ap.add_argument("--reasoning-effort", help="sent as reasoning_effort (e.g. low, medium, high, none)")
     ap.add_argument("--request-extra", type=json.loads, default={},
                     help="a JSON object merged into every request (an experiment's variant.request_extra)")
-    ap.add_argument("--cases", default=",".join(str(Path(__file__).resolve().parent / f) for f in ("cases.py", "cases_v2.py", "cases_private.py")),
+    ap.add_argument("--cases", default=",".join(str(Path(__file__).resolve().parent / f) for f in ("cases.py", "cases_v2.py", "cases_private.py", "cases_coding.py")),
                     help="Python file defining SECTIONS (see bench/cases.py); several files, comma-separated; default: the core "
                          "suite plus the extra sections (the private ones are skipped without fixtures). A file that "
                          "defines EXTRA (a set of section names) keeps those sections under the result file's \"extra\" key (\"own_traffic\" for the private ones), "

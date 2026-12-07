@@ -35,7 +35,8 @@ from results_table import sections  # noqa: E402
 NAMES = Path(__file__).resolve().parent / "board_names.json"
 EXTRAS_FOR = Path(__file__).resolve().parent / "board_extras.json"  # manual override of extras_targets(): {extras-only result label: core result label}
 NOT_GRADED = {"uncensored"}
-EXTRA_SECTIONS = ("estonian_free", "robust", "longagent")  # result key "extra": the public, synthetic sections
+EXTRA_SECTIONS = ("estonian_free", "robust", "longagent")  # result key "extra": the public, synthetic sections in graded_all
+CODING_SECTIONS = ("coding", "deploy")  # result key "extra" too (bench/cases_coding.py): shown as columns, not in graded_all yet
 NO_EXTRAS = {"exp-20261028-kv-q8", "exp-20261029-cache-reuse"}  # result labels listed as Graded only: their extra / own_traffic rows are not shown or counted
 # result labels kept off the board: config experiments that ran on the old RVN llama.cpp config instead of production's
 # model (night jobs did not send the production model id until #144), so "Production model, ..." would be wrong
@@ -138,7 +139,7 @@ def extra_scores(res):
     def rows_of(key, names):
         d = res.get(key) or {}
         return {n: passed(d[n]) for n in names if isinstance(d.get(n), list) and d[n] and all(isinstance(r, dict) and "ok" in r for r in d[n])}
-    extra, parts = rows_of("extra", EXTRA_SECTIONS), rows_of("own_traffic", TRAFFIC_SECTIONS)
+    extra, parts = rows_of("extra", EXTRA_SECTIONS + CODING_SECTIONS), rows_of("own_traffic", TRAFFIC_SECTIONS)
     versions = res.get("section_versions") or {}
     return {"extra": extra,
             "own_traffic": [sum(p[0] for p in parts.values()), sum(p[1] for p in parts.values())] if parts else None,

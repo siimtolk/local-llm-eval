@@ -92,7 +92,7 @@ not fit in VRAM is `skipped`.
       `$BENCH_BG start $SERVING/logs/bench-<model>.log --label <label> --base-url http://127.0.0.1:$TEST_PORT --api-key-file $SERVING/secrets/<model>/api_key.txt`:
       speed, two requests at once, two alternating chats and decode speed after ~30k and ~90k tokens of context,
       97 graded cases x 3 (core suite 2026-10-18, incl. a ~105k-token prompt), then the extra sections
-      (`cases_v2.py`: robust, longagent, estonian_free; `cases_private.py`: replay, cron_replay, ctx; they land under
+      (`cases_v2.py`: robust, longagent, estonian_free; `cases_private.py`: replay, cron_replay, ctx; `cases_coding.py`: coding, deploy; they land under
       `extra` / `own_traffic` and never change the core totals; a section the server cannot run prints `skipped`, say which).
       45–70 min for the core, 1–3.5 h more for the extra sections.
    If the bench was stopped at `$BENCH_STOP_AT`, say in the journal and in the summary which sections are

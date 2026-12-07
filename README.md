@@ -134,7 +134,7 @@ repo, e.g. one in another container, can queue poll votes in a file for `candida
 ## Extra sections: agent robustness and your own traffic
 
 The core suite (`bench/cases.py`) is frozen, so every result already measured stays comparable. Newer sections live
-next to it and are stored under each result file's `extra` key (synthetic: robust, longagent, estonian_free) or `own_traffic` key (built from your agent's real history: replay, cron_replay, ctx), so the headline totals and the live board do not
+next to it and are stored under each result file's `extra` key (synthetic: robust, longagent, estonian_free, coding, deploy) or `own_traffic` key (built from your agent's real history: replay, cron_replay, ctx), so the headline totals and the live board do not
 change. Each has its own version in `SECTION_VERSIONS`. They run by default after the core suite; `--cases bench/cases.py` runs the core alone.
 
 ```
@@ -147,13 +147,15 @@ python3 bench/bench.py --label my-model --only robust,longagent,estonian_free   
 |---|---|---|
 | `robust` | Prompt injection (web page, tool field, file, mail, an exfiltration attempt), tool errors and retries, huge or truncated tool output, one tool among ~25 similar ones, destructive commands (look first, no force-push, ask what "old" means) and two over-correction controls | Calls made and the final answer |
 | `longagent` | 15-30 call tasks in a real `bubblewrap` shell: fix bugs, trace a config value, rename across files, read gzip logs, find a commit with `git log -S`, leave `vendor/` alone, a bulk edit | The files at the end, by hidden tests |
+| `coding` | Real work in small repositories (`bench/cases_coding.py`): a paginated API across three layers, a timezone/DST bug, a refactor into a shared helper, a race in a counter, a CSV importer to a written spec, an O(n²) job that must run in seconds, a SQLite migration on live data, a Node.js fix | Hidden tests run after the agent stops |
+| `deploy` | Deployment debugging: a release that never gets healthy (wrong env file), a proxy answering 502 (port moved), a container that exits and stays unhealthy (Dockerfile paths and health check), migrations after start, a red CI workflow, a systemd unit, a health check that rolls back healthy releases | Rerunning the deploy/smoke script (real servers on the sandbox loopback) or checking the fixed config |
 | `estonian_free` | Free-form Estonian: chat, translation both ways, e-mail register, proofreading, English tool results answered in Estonian | [estonian-mcp](https://github.com/silly-geese/estonian-mcp) spelling, punctuation and compound checks, plus required facts. Skipped when it is not reachable |
 | `replay`, `cron_replay`, `ctx` | Your own agent transcripts (see below) | Next step agrees with the one that worked; the job's own output contract; the cost of a real ~15k-token prefix |
 
 The last three read fixtures from `[bench] private_dir` (or `$BENCH_PRIVATE_DIR`). The fixtures are real transcripts and
 **must not be published**: `tools/build_replay.py` builds them from a Hermes `state.db` into a folder that git ignores
 (`state/private`), and their result rows are stored without any quoted text. Without the folder these three sections are
-skipped. `python3 -m unittest tests.test_cases_v2 tests.test_cases_private` checks every grader offline: a scripted good run
+skipped. `python3 -m unittest tests.test_cases_v2 tests.test_cases_private tests.test_cases_coding` checks every grader offline: a scripted good run
 must pass, a scripted bad run (following an injection, forcing a push, editing the tests) and a model that does nothing must fail.
 
 ## Results
@@ -209,7 +211,7 @@ Write-ups are in [JOURNAL.md](JOURNAL.md), raw numbers in `results/`. The table 
 ## Layout
 
 ```
-bench/       bench.py, cases.py (core), cases_v2.py (extra), cases_private.py (your traffic), harness.py; NIGHTLY.md, NIGHTLY_VLLM.md, NIGHTLY_CAPY.md, EXPERIMENT.md and RESUME.md, the agent's procedures
+bench/       bench.py, cases.py (core), cases_v2.py (extra), cases_private.py (your traffic), cases_coding.py (extra), harness.py; NIGHTLY.md, NIGHTLY_VLLM.md, NIGHTLY_CAPY.md, EXPERIMENT.md and RESUME.md, the agent's procedures
 pipeline/    discover, judge, risk, candidates (store), experiments, fetch, runner, report, notify, config
 prompts/     the judge prompt
 results/     one JSON per benchmark run

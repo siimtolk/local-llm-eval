@@ -121,7 +121,7 @@ class Base(unittest.TestCase):
 class ResumeTest(Base):
     def test_missing_counts_speed_core_extras_and_own_traffic(self):
         self.write(MAIN, ["speed"] + CORE, extra=["robust"], own_traffic={"replay": []})
-        self.assertEqual(resume.missing(MAIN), ["longagent", "estonian_free", "cron_replay", "ctx"])
+        self.assertEqual(resume.missing(MAIN), ["longagent", "estonian_free", "cron_replay", "ctx", "coding", "deploy"])
         self.assertEqual(resume.missing(MAIN + "_nothink"), list(resume.NOTHINK))  # never written
 
     def test_scan_queues_main_and_nothink_of_a_model_test(self):
@@ -138,7 +138,7 @@ class ResumeTest(Base):
         self.write(MAIN, ["speed"] + CORE)
         resume.add(MAIN)
         before = (resume.missing(MAIN), 0)
-        self.write(MAIN, ["speed"] + CORE, extra=["robust", "longagent", "estonian_free"])
+        self.write(MAIN, ["speed"] + CORE, extra=["robust", "longagent", "estonian_free", "coding", "deploy"])
         self.assertEqual(resume.finish(MAIN, before)[0], "queued")
         self.assertEqual(resume.queued()[MAIN]["stalled"], 0)
         before = (resume.missing(MAIN), 0)
@@ -147,12 +147,12 @@ class ResumeTest(Base):
         self.assertEqual(resume.finish(MAIN, before)[0], "dropped")
         self.assertNotIn(MAIN, resume.queued())
         resume.add(MAIN, sections=["replay"])
-        self.write(MAIN, ["speed"] + CORE, extra=["robust", "longagent", "estonian_free"],
+        self.write(MAIN, ["speed"] + CORE, extra=["robust", "longagent", "estonian_free", "coding", "deploy"],
                    own_traffic={"replay": [], "cron_replay": [], "ctx": []})
         self.assertEqual(resume.finish(MAIN, (["replay"], 0))[0], "done")
 
     def test_rerun_of_present_sections_is_done_after_one_run(self):
-        self.write(MAIN, ["speed"] + CORE, extra=["robust", "longagent", "estonian_free"],
+        self.write(MAIN, ["speed"] + CORE, extra=["robust", "longagent", "estonian_free", "coding", "deploy"],
                    own_traffic={"replay": [], "cron_replay": [], "ctx": []})
         ok, _ = resume.add(MAIN, sections=["ctx", "replay"], rerun_cases=["rp001", "rp005"])
         self.assertTrue(ok)
@@ -283,7 +283,7 @@ class RunnerTest(Base):
             data["candidates"]["a/M"] = {"model": "model-27b", "status": "tested", "summary": "271/291", "reported": True}
 
         def agent(*a, **k):  # the agent finishes the main label and records both
-            self.write(MAIN, ["speed"] + CORE, extra=["robust", "longagent", "estonian_free"],
+            self.write(MAIN, ["speed"] + CORE, extra=["robust", "longagent", "estonian_free", "coding", "deploy"],
                        own_traffic={"replay": [], "cron_replay": [], "ctx": []})
             resume.mark(MAIN, recorded="x", summary="robust 64/72")
             resume.mark(MAIN + "_nothink", recorded="x", summary="not run: out of time")
