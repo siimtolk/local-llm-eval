@@ -5,6 +5,23 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-07 — experiment 20261207-prev-prod-coding-deploy: Previous production (QUASAR on capy-flash v0.7.7): coding and deploy sections
+
+**Hypothesis:** the previous production setup has no coding v2 / deploy scores; this gives it a 3-rep result so the Coding preset can compare it with the new production.
+
+**Variant** (script `logs/exp-20261207-prev-prod-coding-deploy-serve.sh`, copy of `switch-capy/serve-capy-prod.sh` as of serving commit `7fd41aa`, not committed): `RELEASE=v0.7.7`; weights `models/capy-qwen3.8-27b-quasar-nvfp4/qwen3_8_27b_quasar_nvfp4.ninfer` (no DFlash2 drafter); `--max-context 131072 --kv-capacity 262144 --max-concurrency 2 --kv-lease-window 0 --default-thinking-budget 1500`; only host/port (127.0.0.1:8085) and log file changed. Bench: `--only coding,deploy`, 3 reps, `reasoning_effort: low`, model `Qwen3.8-27B-QUASAR`, label `exp-20261027-extras-quasar-capy-low` (merged into the previous production's extras file under `extra`; its robust, longagent, estonian_free and vision sections are unchanged). Started by hand by the owner at 19:17, outside the night window; bench ran 19:19–23:22 (14541 s).
+
+| section | previous production (v0.7.7, budget 1500) | new production (v0.17.2 + DFlash2, budget 3000) |
+|---|---|---|
+| coding (v2) | 25/27 (failed 1 of 3: cd_csv_spec, cd_race) | 25/27 (failed 1 of 3: cd_csv_spec, cd_pagination) |
+| deploy | 20/21 (failed 1 of 3: dp_dockerfile) | 21/21 |
+| coding wall time, total / median per case | 5450 s / 193.8 s | 3892 s / 76.7 s |
+| deploy wall time, total / median per case | 886 s / 35.0 s | 613 s / 22.7 s |
+
+`$EXPERIMENTS record` (baseline = new production's result): `extra.coding 25 vs 25 (+0); extra.deploy 20 vs 21 (-1)`; it also lists the older sections of the merged file (robust 65 vs 68, longagent 21 vs 19, estonian_free 30 vs 29, replay 115 vs 119, cron_replay 21 vs 29, ctx 36 vs 40), which were measured on 2026-10-27, not tonight. No checks in the spec. VRAM while serving: 14273 + 13989 MiB of 2 × 16311 MiB.
+
+Observations: the committed result file has fictional phone numbers and one `/home/<name>/` path from model-echoed coding fixtures replaced by placeholders (leak check). Pass counts on coding are equal; deploy differs by one rep of one case. The previous setup took about 1.4× as long in total on both sections (median per coding case about 2.5×).
+
 ## 2026-12-07 — experiment 20261207-capy-v0172-dflash2-budget-3000: Capy v0.17.2 + DFlash2 artifact, thinking budget 3000
 
 **Hypothesis:** does a 3000-token default thinking budget beat 1500 on the same engine and artifact, beyond run-to-run noise?
