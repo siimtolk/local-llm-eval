@@ -7,8 +7,8 @@
 
 One point per model setup: full runs of the newest suite only (a run with fewer graded cases than
 the biggest one, a speed-only run, `_nothink` passes and `exp-` results outside the experiments store are not points; a full run of a
-`config` or `engine` experiment is a point named by the experiment's title, a config one prefixed with
-"Production model, "), and of
+`config` or `engine` experiment is a point named by the experiment's title, a config one with the model and engine
+it ran on in front (config_title)), and of
 several runs of one setup (reruns `_r2`, other llama.cpp builds `_b11707`, `-2` re-tests) the latest
 stands for it; the earlier ones stay in the data with `latest: false`. Quality is graded runs
 passed with Estonian and the uncensored set left out, as in the articles. The extra sections (estonian_free,
@@ -39,7 +39,7 @@ EXTRA_SECTIONS = ("estonian_free", "robust", "longagent")  # result key "extra":
 CODING_SECTIONS = ("coding", "deploy")  # result key "extra" too (bench/cases_coding.py): shown as columns, not in graded_all yet
 NO_EXTRAS = {"exp-20261028-kv-q8", "exp-20261029-cache-reuse"}  # result labels listed as Graded only: their extra / own_traffic rows are not shown or counted
 # result labels kept off the board: config experiments that ran on the old RVN llama.cpp config instead of production's
-# model (night jobs did not send the production model id until #144), so "Production model, ..." would be wrong
+# model (night jobs did not send the production model id until #144), so a name built from the title would be wrong
 OFF_BOARD = {"exp-20261030-temp-07", "exp-20261031-top-k-40"}
 TRAFFIC_SECTIONS = ("replay", "cron_replay", "ctx")                  # result key "own_traffic": built from the owner's own agent history
 
@@ -302,14 +302,27 @@ def check(data, old):
 
 def engine_experiment_titles():
     """{result label: title} of the config and engine experiments (<state>/experiments.json), whose full runs
-    the board shows. A config experiment changes how production's model is served: "Production model, <title>"."""
+    the board shows. A config experiment changes how production's model of its time is served; its title is relative
+    to that ("Capy: sampling temperature 0.7"), so the board names the model and engine instead (config_title)."""
     import experiments
     try:
         data = json.loads(experiments.store_path().read_text())["experiments"]
     except (OSError, ValueError, KeyError):
         return {}
-    return {f"exp-{eid}": e["title"] if e.get("type") == "engine" else f"Production model, {e['title']}"
+    return {f"exp-{eid}": e["title"] if e.get("type") == "engine" else config_title(e["title"])
             for eid, e in data.items() if e.get("type") in ("engine", "config") and e.get("title")}
+
+
+def config_title(title):
+    """A config experiment's board name: the model and engine it ran on, then what it changed. Production was
+    Qwen3.8-27B RVN on llama.cpp until 2026-10-29 and QUASAR NVFP4 on capy-flash since; the capy experiments
+    say so in their title ("Capy: ...", "Capy v0.17.2 ...")."""
+    if title.lower().startswith("capy:"):
+        return f"Qwen3.8-27B QUASAR, capy-flash, {title[5:].strip()}"
+    if title.lower().startswith("capy "):
+        return f"Qwen3.8-27B QUASAR, capy-flash {title[5:].strip()}"
+    lead = title[:1].lower() if title[1:2].islower() else title[:1]  # "Sampling ..." -> "sampling ...", "KV ..." stays
+    return f"Qwen3.8-27B RVN, llama.cpp, {lead + title[1:]}"
 
 
 def extras_targets(results_dir):
