@@ -314,6 +314,11 @@ Compared against the results file `$BASELINE` (capy / vLLM, MTP); the b11707 pro
 | extra: replay | 85/180 | 37 of 60 cases at least once (mostly terminal calls; also read_file, patch, web_search, web_extract, skill_view) |
 | extra: cron_replay | 27/36 | conversation-starters (3), hn-brief (3), tech-brief (3) |
 | extra: ctx | 15/45 | light, no_tool_math, two_tools, cron_weekdays, typos, config_edit, remembered_pref, torrent_pick (3 each), duplicates (2), ask_first, delete_tmp, reconcile, follow_up |
+| extra: coding (resumed 2026-12-07) | 27/27 (production 25/27, previous production 25/27) | |
+| extra: deploy (resumed 2026-12-07) | 18/21 (production 21/21, previous production 20/21) | dp_env_file (3) |
+
+
+**Resumed 2026-12-07:** coding and deploy with `--only` under the same label, 3 reps, same config and files (VRAM not re-read), but llama.cpp-next is now c053e54d6 (the journal's 9c003a97a build is no longer the checked-out one), so these two sections come from another build than the core numbers. Started by hand by the owner, outside the night window; bench exit 0, no run cut off. Wall time: coding 3064 s total, median 103.4 s per case; deploy 1116 s, median 40.7 s (production, v0.17.2 + DFlash2, budget 3000: 3892 s / 76.7 s and 613 s / 22.7 s; from `exp-20261207-capy-v0172-dflash2-budget-3000.json`, `$BASELINE` has no coding or deploy sections). Nothing is missing now (`resume.py missing`: nothing missing).
 
 Thinking off (`_nothink`): tools 41/42 (two_tools), extract 15/15, instruct 19/21 (brief_layout), judge 18/18, estonian 45/45 (baseline file: 39/42, 12/15, 19/21, 18/18, 32/45). The template ignores the switch: `reasoning_effort: "none"` becomes "Thinking effort level: 0" in a system message and the model still writes reasoning (47.3k output tokens against the baseline's 8.9k; this pass took 1713 s).
 

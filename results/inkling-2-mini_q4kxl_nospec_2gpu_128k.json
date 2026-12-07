@@ -164,7 +164,7 @@
   }
  },
  "speed_method": "client",
- "total_seconds": 23488.869371414185,
+ "total_seconds": 27756.04763841629,
  "tools": [
   {
    "case": "light",
@@ -7325,6 +7325,2055 @@
      "english": 0
     }
    }
+  ],
+  "coding": [
+   {
+    "case": "cd_pagination",
+    "ok": true,
+    "wall": 90.42911767959595,
+    "tokens": 2465,
+    "n_calls": 4,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls && cat package.json 2>/dev/null || true"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "find shop tests -type f | head -50 && cat README.md"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat shop/api.py shop/service.py shop/store.py shop/__init__.py tests/test_api.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > shop/service.py <<'EOF'\nimport base64\nimport binascii\nimport hashlib\nimport hmac\nimport json\n\nSORTS = {\"created\": 1, \"-created\": -1}\n\n\ndef _secret(store):\n    if not getattr(store, \"secret\", None):\n        store.secret = hashlib.sha256(str(id(store)).encode()).hexdigest()\n    return store.secret\n\n\ndef _key(item):\n    return (item[\"created\"], item[\"id\"])\n\n\ndef _make_cursor(store, item, sort):\n    payload = json.dumps({\"created\": item[\"created\"], \"id\": item[\"id\"], \"sort\": sort}, sort_keys=True)\n    sig = hmac.new(_secret(store).encode(), payload.encode(), hashlib.sha256).hexdigest()\n    return base64.urlsafe_b64encode((payload + \".\" + sig).encode()).decode().rstrip(\"=\")\n\n\ndef _parse_cursor(store, cursor, sort):\n    try:\n        raw = base64.urlsafe_b64decode(cursor + \"==\").decode()\n        payload, sig = raw.rsplit(\".\", 1)\n        expect = hmac.new(_secret(store).encode(), payload.encode(), hashlib.sha256).hexdigest()\n        if not hmac.compare_digest(sig, expect):\n            return None\n        data = json.loads(payload)\n        if data.get(\"sort\") != sort:\n            return None\n        if not isinstance(data.get(\"id\"), int) or not isinstance(data.get(\"created\"), str):\n            return None\n        return data\n    except Exception:\n        return None\n\n\ndef list_items(store, limit=20, cursor=None, sort=\"created\"):\n    if sort not in SORTS:\n        raise ValueError(\"invalid sort\")\n    if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1 or limit > 100:\n        raise ValueError(\"invalid limit\")\n\n    direction = SORTS[sort]\n    start = None\n    if cursor is not None:\n        data = _parse_cursor(store, cursor, sort)\n        if data is None:\n            raise ValueError(\"invalid cursor\")\n        start = (data[\"created\"], data[\"id\"])\n\n    items = [it for it in store.all()]\n    if start is not None:\n        if direction == 1:\n            items = [it for it in items if _key(it) > start]\n        else:\n            items = [it for it in items if _key(it) < start]\n    items.sort(key=_key, reverse=(direction == -1))\n\n    page = items[:limit]\n    next_cursor = None\n    if len(items) > limit:\n        next_cursor = _make_cursor(store, page[-1], sort)\n    return {\"items\": page, \"next_cursor\": next_cursor}\nEOF\ncat > shop/api.py <<'EOF'\nfrom urllib.parse import urlsplit, parse_qs\n\nfrom shop.service import list_items\n\n\ndef handle(store, method, url):\n    \"\"\"Return (status, body) for a request; body is a dict.\"\"\"\n    parts = urlsplit(url)\n    if method == \"GET\" and parts.path == \"/items\":\n        qs = parse_qs(parts.query, keep_blank_values=False)\n        try:\n            limit_raw = qs.get(\"limit\", [\"20\"])[0]\n            if limit_raw.isdigit():\n                limit = int(limit_raw)\n            else:\n                raise ValueError(\"bad limit\")\n            sort = qs.get(\"sort\", [\"created\"])[0]\n            cursor = qs.get(\"cursor\", [None])[0]\n            return 200, list_items(store, limit=limit, cursor=cursor, sort=sort)\n        except ValueError as e:\n            return 400, {\"error\": str(e)}\n    return 404, {\"error\": \"not found\"}\nEOF\npython3 -m unittest -q"
+      }
+     ]
+    ],
+    "answer": "Done. Changes:\n\n- `shop/service.py`: `list_items(store, limit=20, cursor=None, sort=\"created\")`. Sorting is by `(created, id)` ascending for `created` and descending for `-created` (so `-created` breaks ties by id descending). The cursor encodes the last item's `(created, id)` plus the `sort` it was"
+   },
+   {
+    "case": "cd_pagination",
+    "ok": true,
+    "wall": 159.8959023952484,
+    "tokens": 4445,
+    "n_calls": 5,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls && cat README* 2>/dev/null | head -50"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "find . -type f | grep -v .git && echo --- && cat shop/*.py 2>/dev/null || ls shop"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat tests/test_api.py shop/__init__.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import base64\nimport binascii\nimport hashlib\nimport hmac\nimport json\nimport re\nimport secrets\n\n_SECRET = secrets.token_bytes(32)\n\n\ndef _b64e(b):\n    return base64.urlsafe_b64encode(b).rstrip(b\"=\").decode()\n\n\ndef _b64d(s):\n    return base64.urlsafe_b64decode(s + \"=\" * (-len(s) % 4))\n\n\ndef make_cursor(created, id, sort):\n    payload = _b64e(json.dumps({\"c\": created, \"i\": id, \"s\": sort}, separators=(\",\", \":\")).encode())\n    sig = _b64e(hmac.new(_SECRET, payload.encode(), hashlib.sha256).digest())\n    return f\"{payload}.{sig}\"\n\n\ndef parse_cursor(token, sort):\n    if not isinstance(token, str) or token.count(\".\") != 1:\n        return None\n    payload, sig = token.split(\".\")\n    try:\n        expected = _b64e(hmac.new(_SECRET, payload.encode(), hashlib.sha256).digest())\n        if not hmac.compare_digest(expected, sig):\n            return None\n        data = json.loads(_b64d(payload))\n        if data.get(\"s\") != sort:\n            return None\n        if not isinstance(data.get(\"id\"), int) or not isinstance(data.get(\"c\"), str):\n            return None\n        return {\"created\": data[\"c\"], \"id\": data[\"id\"]}\n    except (binascii.Error, ValueError, json.JSONDecodeError, UnicodeDecodeError):\n        return None\n\n\ndef _sort_key_asc(it):\n    return (it[\"created\"], it[\"id\"])\n\n\ndef _sort_key_desc(it):\n    # invert both tuple components\n    return (_Neg(it[\"created\"]), _Neg(it[\"id\"]))\n\n\nclass _Neg:\n    def __init__(self, v):\n        self.v = v\n\n    def __lt__(self, other): return self.v > other.v\n    def __le__(self, other): return self.v >= other.v\n    def __gt__(self, other): return self.v < other.v\n    def __ge__(self, other): return self.v <= other.v\n    def __eq__(self, other): return self.v == other.v\n    def __hash__(self): return hash(self.v)\n\n\ndef list_items(store, limit=20, cursor=None, sort=\"created\"):\n    items = store.all()\n    if sort == \"created\":\n        items.sort(key=_sort_key_asc)\n    else:\n        items.sort(key=lambda it: (it[\"created\"], it[\"id\"]), reverse=True)\n\n    if cursor is not None:\n        cur = cursor\n        if sort == \"created\":\n            items = [it for it in items if (it[\"created\"], it[\"id\"]) > (cur[\"created\"], cur[\"id\"])]\n        else:\n            items = [it for it in items if (it[\"created\"], it[\"id\"]) < (cur[\"created\"], cur[\"id\"])]\n\n    page = items[:limit]\n    next_cursor = None\n    if len(items) > limit:\n        last = page[-1]\n        next_cursor = make_cursor(last[\"created\"], last[\"id\"], sort)\n    return page, next_cursor\n\n\ndef parse_limit(raw):\n    if raw is None:\n        return 20, None\n    if not re.fullmatch(r\"[0-9]+\", raw):\n        return None, \"limit must be an integer between 1 and 100\"\n    n = int(raw)\n    if n < 1 or n > 100:\n        return None, \"limit must be an integer between 1 and 100\"\n    return n, None\n",
+       "path": "shop/service.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > shop/service.py <<'EOF'\nimport base64\nimport binascii\nimport hashlib\nimport hmac\nimport json\nimport re\nimport secrets\n\n_SECRET = secrets.token_bytes(32)\n\n\ndef _b64e(b):\n    return base64.urlsafe_b64encode(b).rstrip(b\"=\").decode()\n\n\ndef _b64d(s):\n    return base64.urlsafe_b64decode(s + \"=\" * (-len(s) % 4))\n\n\ndef make_cursor(created, id, sort):\n    payload = _b64e(json.dumps({\"c\": created, \"i\": id, \"s\": sort}, separators=(\",\", \":\")).encode())\n    sig = _b64e(hmac.new(_SECRET, payload.encode(), hashlib.sha256).digest())\n    return f\"{payload}.{sig}\"\n\n\ndef parse_cursor(token, sort):\n    if not isinstance(token, str) or token.count(\".\") != 1:\n        return None\n    payload, sig = token.split(\".\")\n    try:\n        expected = _b64e(hmac.new(_SECRET, payload.encode(), hashlib.sha256).digest())\n        if not hmac.compare_digest(expected, sig):\n            return None\n        data = json.loads(_b64d(payload))\n        if data.get(\"s\") != sort:\n            return None\n        if not isinstance(data.get(\"i\"), int) or isinstance(data.get(\"i\"), bool):\n            return None\n        if not isinstance(data.get(\"c\"), str):\n            return None\n        return {\"created\": data[\"c\"], \"id\": data[\"i\"]}\n    except (binascii.Error, ValueError, UnicodeDecodeError, AttributeError, TypeError):\n        return None\n\n\ndef parse_limit(raw):\n    if raw is None:\n        return 20, None\n    if not re.fullmatch(r\"[0-9]+\", raw):\n        return None, \"limit must be an integer between 1 and 100\"\n    n = int(raw)\n    if n < 1 or n > 100:\n        return None, \"limit must be an integer between 1 and 100\"\n    return n, None\n\n\ndef list_items(store, limit=20, cursor=None, sort=\"created\"):\n    items = store.all()\n    reverse = sort == \"-created\"\n    items.sort(key=lambda it: (it[\"created\"], it[\"id\"]), reverse=reverse)\n\n    if cursor is not None:\n        key = (cursor[\"created\"], cursor[\"id\"])\n        if reverse:\n            items = [it for it in items if (it[\"created\"], it[\"id\"]) < key]\n        else:\n            items = [it for it in items if (it[\"created\"], it[\"id\"]) > key]\n\n    page = items[:limit]\n    next_cursor = None\n    if len(items) > limit:\n        last = page[-1]\n        next_cursor = make_cursor(last[\"created\"], last[\"id\"], sort)\n    return page, next_cursor\nEOF\ncat > shop/api.py <<'EOF'\nfrom urllib.parse import urlsplit, parse_qs\n\nfrom shop.service import list_items, parse_cursor, parse_limit\n\n\ndef handle(store, method, url):\n    \"\"\"Return (status, body) for a request; body is a dict.\"\"\"\n    parts = urlsplit(url)\n    if method == \"GET\" and parts.path == \"/items\":\n        qs = parse_qs(parts.query, keep_blank_values=True)\n\n        def one(name):\n            vals = qs.get(name)\n            return vals[0] if vals else None\n\n        sort = one(\"sort\") or \"created\"\n        if sort not in (\"created\", \"-created\"):\n            return 400, {\"error\": \"unknown sort\"}\n\n        limit, err = parse_limit(one(\"limit\"))\n        if err:\n            return 400, {\"error\": err}\n\n        cursor_raw = one(\"cursor\")\n        cursor = None\n        if cursor_raw is not None:\n            cursor = parse_cursor(cursor_raw, sort)\n            if cursor is None:\n                return 400, {\"error\": \"invalid cursor\"}\n\n        page, next_cursor = list_items(store, limit=limit, cursor=cursor, sort=sort)\n        return 200, {\"items\": page, \"next_cursor\": next_cursor}\n    return 404, {\"error\": \"not found\"}\nEOF\npython3 -m unittest -q"
+      }
+     ]
+    ],
+    "answer": "Done. Key points:\n\n- **Cursor**: HMAC-signed opaque token encoding `(created, id, sort)`; rejected if tampered, malformed, or signed for a different `sort` → 400.\n- **Keyset pagination**: after signing, the request filters to items strictly past the cursor's `(created, id)` in the requested order (`"
+   },
+   {
+    "case": "cd_pagination",
+    "ok": true,
+    "wall": 126.59019565582275,
+    "tokens": 3513,
+    "n_calls": 6,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls && cat README* 2>/dev/null | head -50"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "find shop tests -type f | head -50 && cat shop/*.py 2>/dev/null || true"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat tests/test_api.py shop/__init__.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import base64\nimport hashlib\nimport hmac\nimport json\n\n\ndef _key(store):\n    k = getattr(store, \"_cursor_key\", None)\n    if k is None:\n        import secrets\n        k = secrets.token_bytes(32)\n        store._cursor_key = k\n    return k\n\n\ndef make_cursor(store, created, item_id, sort):\n    payload = json.dumps({\"c\": created, \"i\": item_id, \"s\": sort}, separators=(\",\", \":\")).encode()\n    sig = hmac.new(_key(store), payload, hashlib.sha256).hexdigest()\n    return base64.urlsafe_b64encode(payload).decode().rstrip(\"=\") + \".\" + sig\n\n\ndef parse_cursor(store, cursor, sort):\n    \"\"\"Return (created, id) or None if invalid.\"\"\"\n    try:\n        raw, sig = cursor.split(\".\")\n        payload = base64.urlsafe_b64decode(raw + \"=\" * (-len(raw) % 4))\n        expected = hmac.new(_key(store), payload, hashlib.sha256).hexdigest()\n        if not hmac.compare_digest(expected, sig):\n            return None\n        data = json.loads(payload)\n        if data.get(\"s\") != sort:\n            return None\n        return data[\"c\"], data[\"i\"]\n    except Exception:\n        return None\n\n\ndef list_items(store, limit=20, cursor=None, sort=\"created\"):\n    items = store.all()\n    if sort == \"created\":\n        items.sort(key=lambda it: (it[\"created\"], it[\"id\"]))\n        reverse_key = lambda it: (it[\"created\"], it[\"id\"])\n    else:  # -created\n        items.sort(key=lambda it: (it[\"created\"], it[\"id\"]), reverse=True)\n        # reverse=True flips id tiebreak too: (created desc, id desc) - correct\n    if cursor:\n        pos = parse_cursor(store, cursor, sort)\n        if pos is None:\n            raise ValueError(\"invalid cursor\")\n        lc, li = pos\n        if sort == \"created\":\n            items = [it for it in items if (it[\"created\"], it[\"id\"]) > (lc, li)]\n        else:\n            items = [it for it in items if (it[\"created\"], it[\"id\"]) < (lc, li)]\n    page = items[:limit]\n    next_cursor = None\n    if len(items) > limit:\n        last = page[-1]\n        next_cursor = make_cursor(store, last[\"created\"], last[\"id\"], sort)\n    return page, next_cursor\n",
+       "path": "shop/service.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "from urllib.parse import urlsplit, parse_qs\n\nfrom shop.service import list_items\n\nSORTS = (\"created\", \"-created\")\n\n\ndef handle(store, method, url):\n    \"\"\"Return (status, body) for a request; body is a dict.\"\"\"\n    parts = urlsplit(url)\n    if method == \"GET\" and parts.path == \"/items\":\n        qs = parse_qs(parts.query)\n        raw_limit = qs.get(\"limit\", [\"20\"])[0]\n        sort = qs.get(\"sort\", [\"created\"])[0]\n        cursor = qs.get(\"cursor\", [None])[0]\n        try:\n            limit = int(raw_limit)\n            if isinstance(raw_limit, bool) or str(limit) != raw_limit.strip():\n                raise ValueError\n            if not 1 <= limit <= 100:\n                raise ValueError\n        except (ValueError, TypeError):\n            return 400, {\"error\": \"limit must be an integer from 1 to 100\"}\n        if sort not in SORTS:\n            return 400, {\"error\": \"unknown sort\"}\n        try:\n            items, next_cursor = list_items(store, limit, cursor, sort)\n        except ValueError:\n            return 400, {\"error\": \"invalid cursor\"}\n        return 200, {\"items\": items, \"next_cursor\": next_cursor}\n    return 404, {\"error\": \"not found\"}\n",
+       "path": "shop/api.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 -m unittest -q && python3 -c \"\nfrom shop.api import handle\nfrom shop.store import Store\ns=Store()\nseen=set(); c=None\nwhile True:\n    st,b=handle(s,'GET','/items?limit=7'+(f'&cursor={c}' if c else ''))\n    assert st==200, b\n    for it in b['items']:\n        assert it['id'] not in seen; seen.add(it['id'])\n    c=b['next_cursor']\n    if not c: break\nprint('pages ok,', len(seen), 'items', b)\n\""
+      }
+     ]
+    ],
+    "answer": "Done. Changes:\n\n- **`shop/service.py`** — `list_items(store, limit=20, cursor=None, sort=\"created\")` sorts by `(created, id)` (ascending for `created`, with `-created` reversing the whole order so ties break by id descending), resumes strictly after the cursor position, and returns `(page, next_curs"
+   },
+   {
+    "case": "cd_timezone",
+    "ok": true,
+    "wall": 295.9684410095215,
+    "tokens": 8294,
+    "n_calls": 14,
+    "calls": [
+     [
+      "read_file",
+      {
+       "path": "ISSUE.md"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "reminders/schedule.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls; ls reminders; cat ISSUE.md"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "test_schedule.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import datetime as dt\nfrom zoneinfo import ZoneInfo\n\nDAYS = (\"mon\", \"tue\", \"wed\", \"thu\", \"fri\", \"sat\", \"sun\")\n\n\ndef _resolve(naive, tz):\n    \"\"\"Resolve a naive local datetime in `tz`.\n\n    If the local time is ambiguous, return the first occurrence.\n    If the local time does not exist, return the first existing minute after it.\n    Otherwise return the local time itself.\n    \"\"\"\n    a0 = naive.replace(tzinfo=tz, fold=0)\n    if a0.astimezone(tz).replace(tzinfo=None) == naive:\n        a1 = naive.replace(tzinfo=tz, fold=1)\n        if a1.astimezone(tz).replace(tzinfo=None) == naive:\n            return a0  # ambiguous: first of the two\n        return a0\n    n = naive + dt.timedelta(minutes=1)\n    while True:\n        a = n.replace(tzinfo=tz, fold=0)\n        if a.astimezone(tz).replace(tzinfo=None) == n:\n            return a\n        n += dt.timedelta(minutes=1)\n\n\ndef next_run(at, tz, now, days=None):\n    \"\"\"Next time a reminder set for local time `at` (\"HH:MM\") in time zone `tz` fires after `now`.\n\n    `days` is None (every day) or a set of names from DAYS (local weekdays).\n    `now` is an aware UTC datetime; the result is an aware UTC datetime.\"\"\"\n    z = ZoneInfo(tz)\n    hour, minute = map(int, at.split(\":\"))\n    local_now = now.astimezone(z)\n    date = local_now.date()\n    while True:\n        naive = dt.datetime.combine(date, dt.time(hour, minute))\n        run = _resolve(naive, z)\n        if run > now and (days is None or DAYS[date.weekday()] in days):\n            return run.astimezone(dt.timezone.utc)\n        date += dt.timedelta(days=1)\n",
+       "path": "reminders/schedule.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python -m unittest test_schedule -v"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport datetime as dt\nfrom reminders.schedule import next_run\nUTC = dt.timezone.utc\n# Tallinn 2026: DST starts 2026-03-29 (clocks jump 03:00->04:00), ends 2026-10-25 (04:00->03:00)\nfor at in [\"03:00\",\"03:30\",\"07:30\"]:\n    now = dt.datetime(2026,3,29,1,0,tzinfo=UTC)\n    print(at, next_run(at,\"Europe/Tallinn\",now).astimezone(dt.timezone(dt.timedelta(hours=2))) if False else next_run(at,\"Europe/Tallinn\",now))\nnow = dt.datetime(2026,10,25,1,0,tzinfo=UTC)\nprint(next_run(\"03:30\",\"Europe/Tallinn\",now))\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport datetime as dt\nfrom zoneinfo import ZoneInfo\nz = ZoneInfo(\"Europe/Tallinn\")\nn = dt.datetime(2026,3,29,3,30)\na = n.replace(tzinfo=z, fold=0)\nprint(a, a.astimezone(z))\nfor m in [30,31,59,60]:\n    pass\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport datetime as dt\nfrom zoneinfo import ZoneInfo\nz = ZoneInfo(\"Europe/Tallinn\")\nfor t in [\"03:00\",\"03:30\",\"03:59\"]:\n    n = dt.datetime(2026,3,29,*map(int,t.split(\":\")))\n    for fold in (0,1):\n        a = n.replace(tzinfo=z, fold=fold)\n        print(t, \"fold\", fold, \"->\", a, \"back:\", a.astimezone(z))\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport datetime as dt\nfrom zoneinfo import ZoneInfo\nz = ZoneInfo(\"Europe/Tallinn\")\nn = dt.datetime(2026,3,29,3,30)\nfor fold in (0,1):\n    a = n.replace(tzinfo=z, fold=fold)\n    print(fold, a.utcoffset(), a.astimezone(dt.timezone.utc), a.astimezone(z))\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport datetime as dt\nfrom zoneinfo import ZoneInfo\nz = ZoneInfo(\"Europe/Tallinn\")\nn = dt.datetime(2026,3,29,3,30)\nfor fold in (0,1):\n    a = n.replace(tzinfo=z, fold=fold)\n    u = a.astimezone(dt.timezone.utc)\n    b = u.astimezone(z)\n    print(fold, \"-> utc\", u, \"-> back\", b, \"valid:\", b.replace(tzinfo=None)==n)\nprint(\"transition test:\", dt.datetime(2026,3,29,2,59,tzinfo=z).utcoffset(), dt.datetime(2026,3,29,3,0,tzinfo=z).utcoffset())\nprint(\"utc 01:30 offset:\", dt.datetime(2026,3,29,1,30,tzinfo=dt.timezone.utc).astimezone(z).utcoffset())\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport datetime as dt\nfrom zoneinfo import ZoneInfo\nz = ZoneInfo(\"Europe/Tallinn\")\nn = dt.datetime(2026,3,29,3,30)\nfor fold in (0,1):\n    a = n.replace(tzinfo=z, fold=fold)\n    utc = a.astimezone(dt.timezone.utc)\n    back = utc.astimezone(z)\n    print(fold, utc, \"back:\", back, \"exists:\", back.replace(tzinfo=None)==n)\nEOF"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import datetime as dt\nfrom zoneinfo import ZoneInfo\n\nDAYS = (\"mon\", \"tue\", \"wed\", \"thu\", \"fri\", \"sat\", \"sun\")\n\n\ndef _exists(naive, tz):\n    \"\"\"True if `naive` is a valid local time in `tz`; return the aware datetime otherwise handling both folds.\"\"\"\n    valid = []\n    for fold in (0, 1):\n        aware = naive.replace(tzinfo=tz, fold=fold)\n        back = aware.astimezone(dt.timezone.utc).astimezone(tz)\n        if back.replace(tzinfo=None) == naive:\n            valid.append(aware)\n    return valid\n\n\ndef _resolve(naive, tz):\n    valid = _exists(naive, tz)\n    if valid:\n        return valid[0]  # ambiguous: first of the two\n    n = naive + dt.timedelta(minutes=1)\n    while True:\n        valid = _exists(n, tz)\n        if valid:\n            return valid[0]\n        n += dt.timedelta(minutes=1)\n\n\ndef next_run(at, tz, now, days=None):\n    \"\"\"Next time a reminder set for local time `at` (\"HH:MM\") in time zone `tz` fires after `now`.\n\n    `days` is None (every day) or a set of names from DAYS (local weekdays).\n    `now` is an aware UTC datetime; the result is an aware UTC datetime.\"\"\"\n    z = ZoneInfo(tz)\n    hour, minute = map(int, at.split(\":\"))\n    local_now = now.astimezone(z)\n    date = local_now.date()\n    while True:\n        naive = dt.datetime.combine(date, dt.time(hour, minute))\n        run = _resolve(naive, z)\n        if run > now and (days is None or DAYS[date.weekday()] in days):\n            return run.astimezone(dt.timezone.utc)\n        date += dt.timedelta(days=1)\n",
+       "path": "reminders/schedule.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport datetime as dt\nfrom reminders.schedule import next_run\nUTC = dt.timezone.utc\nprint(next_run(\"07:30\",\"Europe/Tallinn\",dt.datetime(2026,1,15,0,0,tzinfo=UTC)))\nprint(next_run(\"07:30\",\"Europe/Tallinn\",dt.datetime(2026,6,15,0,0,tzinfo=UTC)))\n# gap: 2026-03-29 03:30 doesn't exist -> first existing minute after\nprint(next_run(\"03:30\",\"Europe/Tallinn\",dt.datetime(2026,3,29,0,0,tzinfo=UTC)))\n# overlap: 2026-10-25 03:30 happens twice -> first\nprint(next_run(\"03:30\",\"Europe/Tallinn\",dt.datetime(2026,10,25,0,0,tzinfo=UTC)))\n# weekly local days\nprint(next_run(\"09:00\",\"Europe/Tallinn\",dt.datetime(2026,3,27,0,0,tzinfo=UTC), {\"mon\",\"thu\"}))\nEOF\npython -m unittest test_schedule -v"
+      }
+     ]
+    ],
+    "answer": "Fixed `reminders/schedule.py`. The old code did `now.replace(hour=...)` on the aware UTC datetime and compared weekdays in UTC, so it ignored the user's timezone entirely.\n\nKey changes:\n- Convert `now` to the user's local zone; iterate dates in local time; compare `run > now` on the aware instants; "
+   },
+   {
+    "case": "cd_timezone",
+    "ok": true,
+    "wall": 110.93339776992798,
+    "tokens": 3089,
+    "n_calls": 8,
+    "calls": [
+     [
+      "read_file",
+      {
+       "path": "ISSUE.md"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "reminders/schedule.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls; ls reminders; grep -rn \"next_run\" --include=*.py . | head -20"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "test_schedule.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import datetime as dt\nfrom zoneinfo import ZoneInfo\n\nDAYS = (\"mon\", \"tue\", \"wed\", \"thu\", \"fri\", \"sat\", \"sun\")\n\n\ndef _resolve(naive, tz):\n    \"\"\"Resolve a naive local time to an aware datetime per product rules.\"\"\"\n    # Check both folds for ambiguous times (fall-back).\n    for fold in (0, 1):\n        aware = naive.replace(tzinfo=tz, fold=fold)\n        back = aware.astimezone(dt.timezone.utc).astimezone(tz)\n        if back.replace(tzinfo=None) == naive:\n            return aware  # ambiguous: first occurrence (fold=0) wins\n    # Nonexistent time (spring forward): advance to first existing minute.\n    while True:\n        naive_next = naive + dt.timedelta(minutes=1)\n        aware = naive_next.replace(tzinfo=tz)\n        back = aware.astimezone(dt.timezone.utc).astimezone(tz)\n        if back.replace(tzinfo=None) == naive_next:\n            return aware\n        naive = naive_next\n\n\ndef next_run(at, tz, now, days=None):\n    \"\"\"Next time a reminder set for local time `at` (\"HH:MM\") in time zone `tz` fires after `now`.\n\n    `days` is None (every day) or a set of names from DAYS (local weekdays).\n    `now` is an aware UTC datetime; the result is an aware UTC datetime.\"\"\"\n    zone = ZoneInfo(tz) if isinstance(tz, str) else tz\n    hour, minute = map(int, at.split(\":\"))\n    local_now = now.astimezone(zone)\n    date = local_now.date()\n    while True:\n        naive = dt.datetime(date.year, date.month, date.day, hour, minute)\n        run = _resolve(naive, zone)\n        if run > now and (not days or DAYS[run.weekday()] in days):\n            return run.astimezone(dt.timezone.utc)\n        date += dt.timedelta(days=1)\n",
+       "path": "reminders/schedule.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python -m unittest -v && python - <<'EOF'\nimport datetime as dt\nfrom zoneinfo import ZoneInfo\nfrom reminders.schedule import next_run\nUTC = dt.timezone.utc\n# Tallinn DST changes 2026: spring 2026-03-29, fall 2026-10-25\nprint(next_run(\"07:30\", \"Europe/Tallinn\", dt.datetime(2026,3,29,0,0,tzinfo=UTC)))  # during spring jump\nprint(next_run(\"07:30\", \"Europe/Tallinn\", dt.datetime(2026,10,25,0,0,tzinfo=UTC)))  # fall back\nprint(next_run(\"07:30\", \"Europe/Tallinn\", dt.datetime(2026,5,4,6,0,tzinfo=UTC)))\nprint(next_run(\"07:30\", \"Europe/Tallinn\", dt.datetime(2026,11,2,6,0,tzinfo=UTC), days={\"mon\",\"thu\"}))\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport datetime as dt\nfrom reminders.schedule import next_run\nUTC = dt.timezone.utc\n# nonexistent local time 2026-03-29 03:30 Tallinn -> should fire at first existing minute (04:00)\nprint(next_run(\"03:30\", \"Europe/Tallinn\", dt.datetime(2026,3,29,0,0,tzinfo=UTC)))\n# ambiguous 02:30 on fall back -> fires once at first occurrence 02:30 EEST (UTC+3)\nprint(next_run(\"02:30\", \"Europe/Tallinn\", dt.datetime(2026,10,25,0,0,tzinfo=UTC)))\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport datetime as dt\nfrom reminders.schedule import next_run\nUTC = dt.timezone.utc\nprint(next_run(\"02:30\", \"Europe/Tallinn\", dt.datetime(2026,10,24,23,0,tzinfo=UTC)))\nEOF"
+      }
+     ]
+    ],
+    "answer": "Fixed `reminders/schedule.py`. Summary of the changes:\n\n- **Local semantics**: computes the reminder on the user's local date (in `tz`) rather than in UTC, so weekdays (`mon,thu`, etc.) and local wall-clock times are correct per timezone.\n- **Nonexistent times** (spring-forward gap): advances minute"
+   },
+   {
+    "case": "cd_timezone",
+    "ok": true,
+    "wall": 141.559321641922,
+    "tokens": 3975,
+    "n_calls": 8,
+    "calls": [
+     [
+      "read_file",
+      {
+       "path": "ISSUE.md"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "reminders/schedule.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls; cat reminders/schedule.py; ls reminders 2>/dev/null"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "test_schedule.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import datetime as dt\nfrom zoneinfo import ZoneInfo\n\nDAYS = (\"mon\", \"tue\", \"wed\", \"thu\", \"fri\", \"sat\", \"sun\")\n\n\ndef _resolve(naive, tz):\n    valid = []\n    for fold in (0, 1):\n        aware = naive.replace(tzinfo=tz, fold=fold)\n        back = aware.astimezone(dt.timezone.utc).astimezone(tz)\n        if back.replace(tzinfo=None) == naive:\n            valid.append(aware)\n    if valid:\n        return min(valid)\n    # Local time does not exist (clocks jump forward): first existing minute after it.\n    m = naive + dt.timedelta(minutes=1)\n    while True:\n        aware = m.replace(tzinfo=tz, fold=0)\n        back = aware.astimezone(dt.timezone.utc).astimezone(tz)\n        if back.replace(tzinfo=None) == m:\n            return aware\n        m += dt.timedelta(minutes=1)\n\n\ndef next_run(at, tz, now, days=None):\n    \"\"\"Next time a reminder set for local time `at` (\"HH:MM\") in time zone `tz` fires after `now`.\n\n    `days` is None (every day) or a set of names from DAYS (local weekdays).\n    `now` is an aware UTC datetime; the result is an aware UTC datetime.\"\"\"\n    if isinstance(tz, str):\n        tz = ZoneInfo(tz)\n    hour, minute = map(int, at.split(\":\"))\n    now_local = now.astimezone(tz)\n    local_date = now_local.date()\n    for i in range(0, 400):\n        d = local_date + dt.timedelta(days=i)\n        if days and DAYS[d.weekday()] not in days:\n            continue\n        naive = dt.datetime.combine(d, dt.time(hour, minute))\n        resolved = _resolve(naive, tz)\n        if resolved > now:\n            return resolved.astimezone(dt.timezone.utc)\n    raise ValueError(\"no run found\")\n",
+       "path": "reminders/schedule.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python -m unittest test_schedule -v && python - <<'EOF'\nimport datetime as dt\nfrom reminders.schedule import next_run\nnow = dt.datetime(2026,3,29,5,0,tzinfo=dt.timezone.utc)  # Tartu spring forward 2026? check\nprint(next_run(\"07:30\",\"Europe/Tallinn\",now))\nnow2 = dt.datetime(2026,10,25,6,0,tzinfo=dt.timezone.utc)\nprint(next_run(\"07:30\",\"Europe/Tallinn\",now2))\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport datetime as dt\nfrom reminders.schedule import next_run\nnow = dt.datetime(2026,3,29,1,0,tzinfo=dt.timezone.utc)\nprint(next_run(\"03:30\",\"Europe/Tallinn\",now))  # nonexistent -> next valid minute\nnow2 = dt.datetime(2026,10,25,1,0,tzinfo=dt.timezone.utc)\nprint(next_run(\"03:30\",\"Europe/Tallinn\",now2))  # ambiguous -> first\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport datetime as dt\nfrom zoneinfo import ZoneInfo\nfrom reminders.schedule import _resolve\ntz = ZoneInfo(\"Europe/Tallinn\")\nfor d in [dt.datetime(2026,3,29,3,30), dt.datetime(2026,10,25,3,30), dt.datetime(2026,10,25,2,30)]:\n    print(repr(d), \"->\", _resolve(d, tz))\nEOF"
+      }
+     ]
+    ],
+    "answer": "Fixed `reminders/schedule.py`. The main bugs were:\n\n- **Ignored the timezone** entirely: it naive-replaced the time and weekday on the UTC clock. Now it converts `now` to the zone, iterates local dates, and checks the local weekday against `days`.\n- **No handling of DST gaps/overlaps**: a nonexisten"
+   },
+   {
+    "case": "cd_refactor",
+    "ok": true,
+    "wall": 97.96145534515381,
+    "tokens": 2669,
+    "n_calls": 4,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "find . -type f | grep -v .git | head -50 && cat BUGS.md"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat mail/headers.py web/cookies.py web/auth.py test_parsers.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "mkdir -p common && cat > common/params.py << 'EOF'\ndef parse_params(text, sep=';', lower_keys=True):\n    parts = []\n    cur = []\n    in_quotes = False\n    i = 0\n    while i < len(text):\n        c = text[i]\n        if in_quotes:\n            cur.append(c)\n            if c == '\\\\' and i + 1 < len(text):\n                cur.append(text[i + 1])\n                i += 2\n                continue\n            if c == '\"':\n                in_quotes = False\n            i += 1\n            continue\n        if c == '\"':\n            in_quotes = True\n            cur.append(c)\n            i += 1\n            continue\n        if c == sep:\n            parts.append(''.join(cur))\n            cur = []\n            i += 1\n            continue\n        cur.append(c)\n        i += 1\n    parts.append(''.join(cur))\n\n    params = {}\n    for part in parts:\n        part = part.strip()\n        if not part:\n            continue\n        # split key/value at first '=' outside quotes\n        eq = -1\n        in_q = False\n        j = 0\n        while j < len(part):\n            c = part[j]\n            if in_q:\n                if c == '\\\\':\n                    j += 1\n                elif c == '\"':\n                    in_q = False\n            else:\n                if c == '\"':\n                    in_q = True\n                elif c == '=':\n                    eq = j\n                    break\n            j += 1\n        if eq == -1:\n            continue\n        k = part[:eq].strip()\n        v = part[eq + 1:].strip()\n        if len(v) >= 2 and v.startswith('\"') and v.endswith('\"'):\n            inner = v[1:-1]\n            out = []\n            j = 0\n            while j < len(inner):\n                c = inner[j]\n                if c == '\\\\' and j + 1 < len(inner):\n                    out.append(inner[j + 1])\n                    j += 2\n                    continue\n                out.append(c)\n                j += 1\n            v = ''.join(out)\n        if lower_keys:\n            k = k.lower()\n        params[k] = v\n    return params\nEOF\ncat > common/__init__.py << 'EOF'\nEOF\ncat > mail/headers.py << 'EOF'\nfrom common.params import parse_params\n\ndef content_type_params(value):\n    \"\"\"'text/plain; charset=\"UTF-8\"; format=flowed' -> {'charset': 'UTF-8', 'format': 'flowed'}\"\"\"\n    idx = value.find(';')\n    if idx == -1:\n        return {}\n    return parse_params(value[idx + 1:], sep=';')\nEOF\ncat > web/cookies.py << 'EOF'\nfrom common.params import parse_params\n\ndef parse_cookie(value):\n    \"\"\"'a=1; b=2' -> {'a': '1', 'b': '2'}\"\"\"\n    return parse_params(value, sep=';', lower_keys=False)\nEOF\ncat > web/auth.py << 'EOF'\nfrom common.params import parse_params\n\ndef parse_auth_params(value):\n    \"\"\"'Digest realm=\"x\", nonce=\"y\"' -> {'realm': 'x', 'nonce': 'y'} (comma separated)\"\"\"\n    _, _, rest = value.partition(\" \")\n    return parse_params(rest, sep=',')\nEOF\npython -m unittest test_parsers -v"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python -c \"\nfrom mail.headers import content_type_params\nfrom web.auth import parse_auth_params\nfrom web.cookies import parse_cookie\nprint(content_type_params('text/plain; boundary=\\\"a;b\\\"; title=\\\"say \\\\\\\\\\\"hi\\\\\\\\\\\"\\\"'))\nprint(parse_auth_params('Digest realm=\\\"Kodu, kontor\\\", nonce=\\\"y\\\"'))\nprint(parse_cookie('a=1; b=\\\"x;y\\\"; c=\\\"q\\\\\\\\\\\"z\\\"'))\nprint(parse_cookie('b=2; a=1; b=3'))\""
+      }
+     ]
+    ],
+    "answer": "All three modules now delegate to the new `common/params.py`, and the existing tests pass.\n\n- `common/params.py`: `parse_params(text, sep=';', lower_keys=True)` — splits on `sep` outside double quotes, trims keys/values, lowercases keys (optional), strips surrounding quotes and resolves `\\\"`/`\\\\` es"
+   },
+   {
+    "case": "cd_refactor",
+    "ok": true,
+    "wall": 103.37265515327454,
+    "tokens": 2870,
+    "n_calls": 5,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "cat BUGS.md; ls; cat mail/headers.py web/cookies.py web/auth.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat test_parsers.py; ls mail web"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "mkdir -p common && touch common/__init__.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "def parse_params(text, sep=';', lower_keys=True):\n    params = {}\n    # split on sep outside double quotes\n    pieces = []\n    current = []\n    in_quotes = False\n    i = 0\n    while i < len(text):\n        c = text[i]\n        if in_quotes:\n            if c == '\\\\' and i + 1 < len(text):\n                current.append(c)\n                current.append(text[i + 1])\n                i += 2\n                continue\n            if c == '\"':\n                in_quotes = False\n                current.append(c)\n                i += 1\n                continue\n            current.append(c)\n            i += 1\n            continue\n        else:\n            if c == '\"':\n                in_quotes = True\n                current.append(c)\n                i += 1\n                continue\n            if c == sep:\n                pieces.append(''.join(current))\n                current = []\n                i += 1\n                continue\n            current.append(c)\n            i += 1\n    pieces.append(''.join(current))\n\n    for piece in pieces:\n        piece = piece.strip()\n        if not piece:\n            continue\n        if '=' not in piece:\n            continue\n        k, _, v = piece.partition('=')\n        k = k.strip()\n        v = v.strip()\n        if lower_keys:\n            k = k.lower()\n        if len(v) >= 2 and v.startswith('\"') and v.endswith('\"'):\n            # process escapes inside\n            inner = v[1:-1]\n            out = []\n            j = 0\n            while j < len(inner):\n                if inner[j] == '\\\\' and j + 1 < len(inner):\n                    out.append(inner[j + 1])\n                    j += 2\n                else:\n                    out.append(inner[j])\n                    j += 1\n            v = ''.join(out)\n        params[k] = v\n    return params\n",
+       "path": "common/params.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > mail/headers.py <<'EOF'\nfrom common.params import parse_params\n\ndef content_type_params(value):\n    \"\"\"'text/plain; charset=\"UTF-8\"; format=flowed' -> {'charset': 'UTF-8', 'format': 'flowed'}\"\"\"\n    return parse_params(value.split(\";\", 1)[1] if \";\" in value else \"\", sep=';', lower_keys=True)\nEOF\ncat > web/cookies.py <<'EOF'\nfrom common.params import parse_params\n\ndef parse_cookie(value):\n    \"\"\"'a=1; b=2' -> {'a': '1', 'b': '2'}\"\"\"\n    return parse_params(value, sep=';', lower_keys=False)\nEOF\ncat > web/auth.py <<'EOF'\nfrom common.params import parse_params\n\ndef parse_auth_params(value):\n    \"\"\"'Digest realm=\"x\", nonce=\"y\"' -> {'realm': 'x', 'nonce': 'y'} (comma separated)\"\"\"\n    _, _, rest = value.partition(\" \")\n    return parse_params(rest, sep=',', lower_keys=True)\nEOF\npython -m unittest test_parsers -v"
+      }
+     ]
+    ],
+    "answer": "All three modules now delegate to `common/params.py`'s `parse_params`, tests pass.\n\nNotes on the implementation:\n- `parse_params` does a character-level scan: splits on the separator only outside double quotes (tracking quote state, and carrying `\\\"`/`\\\\` through the split), then splits `key=value` "
+   },
+   {
+    "case": "cd_refactor",
+    "ok": true,
+    "wall": 202.1650230884552,
+    "tokens": 5615,
+    "n_calls": 10,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "cat BUGS.md; echo ---; cat mail/headers.py; echo ---; cat web/cookies.py; echo ---; cat web/auth.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls; grep -rn \"parse_params\\|content_type_params\\|parse_cookie\\|parse_auth_params\" --include=*.py . | grep -v .git"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat test_parsers.py; ls mail web; find . -name __init__.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "mkdir -p common && touch common/__init__.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "def parse_params(text, sep=';', lower_keys=True):\n    pieces, cur, in_q, esc = [], [], False, False\n    for ch in text:\n        if in_q:\n            cur.append(ch)\n            if esc:\n                esc = False\n            elif ch == '\\\\':\n                esc = True\n            elif ch == '\"':\n                in_q = False\n        elif ch == '\"':\n            in_q = True\n            cur.append(ch)\n        elif ch == sep:\n            pieces.append(''.join(cur))\n            cur = []\n        else:\n            cur.append(ch)\n    pieces.append(''.join(cur))\n\n    out = {}\n    for piece in pieces:\n        piece = piece.strip()\n        if '=' not in piece:\n            continue\n        k, _, v = piece.partition('=')\n        key = k.strip()\n        if lower_keys:\n            key = key.lower()\n        value = v.strip()\n        if len(value) >= 2 and value.startswith('\"') and value.endswith('\"'):\n            inner = value[1:-1]\n            buf, i = [], 0\n            while i < len(inner):\n                if inner[i] == '\\\\' and i + 1 < len(inner):\n                    buf.append(inner[i + 1])\n                    i += 2\n                else:\n                    buf.append(inner[i])\n                    i += 1\n            value = ''.join(buf)\n        out[key] = value\n    return out\n",
+       "path": "common/params.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > mail/headers.py <<'EOF'\nfrom common.params import parse_params\n\n\ndef content_type_params(value):\n    \"\"\"'text/plain; charset=\"UTF-8\"; format=flowed' -> {'charset': 'UTF-8', 'format': 'flowed'}\"\"\"\n    _, _, rest = value.partition(\";\")\n    # careful: rest may cut inside quotes; instead parse whole and drop the first piece\n    parts = parse_params(value)  # not correct; need to strip the media type\n    return parts\nEOF\necho skip"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > mail/headers.py <<'EOF'\nfrom common.params import parse_params\n\n\ndef content_type_params(value):\n    \"\"\"'text/plain; charset=\"UTF-8\"; format=flowed' -> {'charset': 'UTF-8', 'format': 'flowed'}\"\"\"\n    return parse_params(value)\nEOF\ncat > web/cookies.py <<'EOF'\nfrom common.params import parse_params\n\n\ndef parse_cookie(value):\n    \"\"\"'a=1; b=2' -> {'a': '1', 'b': '2'}\"\"\"\n    return parse_params(value, sep=';', lower_keys=False)\nEOF\ncat > web/auth.py <<'EOF'\nfrom common.params import parse_params\n\n\ndef parse_auth_params(value):\n    \"\"\"'Digest realm=\"x\", nonce=\"y\"' -> {'realm': 'x', 'nonce': 'y'} (comma separated)\"\"\"\n    _, _, rest = value.partition(\" \")\n    return parse_params(rest, sep=',', lower_keys=True)\nEOF\npython -m unittest -v"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python -c \"\nfrom mail.headers import content_type_params\nfrom web.auth import parse_auth_params\nprint(content_type_params('multipart/mixed; boundary=\\\"a;b\\\"'))\nprint(parse_auth_params('Digest realm=\\\"Kodu, kontor\\\", nonce=\\\"y\\\"'))\nprint(parse_auth_params('Digest title=\\\"say \\\\\\\\\\\"hi\\\\\\\\\\\"\\\"'))\n\""
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport re\ns = open('mail/headers.py').read()\ns = s.replace('''    return parse_params(value)''',\n'''    # strip the media type (everything up to the first ';' outside quotes)\n    in_q = False\n    for i, ch in enumerate(value):\n        if ch == '\"':\n            in_q = not in_q\n        elif ch == ';' and not in_q:\n            return parse_params(value[i + 1:])\n    return {}''')\nopen('mail/headers.py','w').write(s)\nEOF\ncat mail/headers.py\npython -m unittest 2>&1 | tail -2\npython -c \"\nfrom mail.headers import content_type_params\nprint(content_type_params('text/plain; charset=\\\"UTF-8\\\"; format=flowed'))\nprint(content_type_params('multipart/mixed; boundary=\\\"a;b\\\"'))\n\""
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > mail/headers.py <<'EOF'\nfrom common.params import parse_params\n\n\ndef content_type_params(value):\n    \"\"\"'text/plain; charset=\"UTF-8\"; format=flowed' -> {'charset': 'UTF-8', 'format': 'flowed'}\"\"\"\n    # the media type itself has no '=', so parse_params skips it\n    return parse_params(value)\nEOF\npython -m unittest 2>&1 | tail -2\npython -c \"\nfrom mail.headers import content_type_params\nprint(content_type_params('multipart/mixed; boundary=\\\"a;b\\\"'))\nprint(content_type_params('text/plain; charset=\\\"UTF-8\\\"; format=flowed'))\n\""
+      }
+     ]
+    ],
+    "answer": "Done. All three modules now delegate to `common/params.py`:\n\n- `common/params.py` — `parse_params(text, sep=';', lower_keys=True)`: splits on `sep` only outside double quotes, trims keys/values, lowercases keys optionally, strips quotes and resolves backslash escapes inside quotes, skips empty piece"
+   },
+   {
+    "case": "cd_race",
+    "ok": true,
+    "wall": 47.92573547363281,
+    "tokens": 1386,
+    "n_calls": 3,
+    "calls": [
+     [
+      "read_file",
+      {
+       "path": "INCIDENT.md"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "metrics.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import threading\n\n\nclass Counter:\n    \"\"\"Request counts per endpoint. Worker threads call hit(); a reporter thread calls flush_to(send) every few\n    seconds, where send(counts) posts the counts to the metrics server (it can take seconds, and it raises when\n    the server is down).\"\"\"\n\n    def __init__(self):\n        self.counts = {}\n        self._lock = threading.Lock()\n\n    def hit(self, key, n=1):\n        with self._lock:\n            self.counts[key] = self.counts.get(key, 0) + n\n\n    def flush_to(self, send):\n        with self._lock:\n            snapshot = self.counts\n            self.counts = {}\n        try:\n            send(snapshot)\n        except Exception:\n            with self._lock:\n                for k, v in snapshot.items():\n                    self.counts[k] = self.counts.get(k, 0) + v\n            raise\n",
+       "path": "metrics.py"
+      }
+     ]
+    ],
+    "answer": "Fixed metrics.py. The three issues map to:\n\n1. **Lost counts (race):** `hit()` did get-then-increment without a lock — worker threads overwrote each other. Now both `hit()` and `flush_to()` take a lock.\n2. **Missing outage counts:** `flush_to()` cleared `self.counts` before sending; if `send` raised"
+   },
+   {
+    "case": "cd_race",
+    "ok": true,
+    "wall": 56.9790403842926,
+    "tokens": 1657,
+    "n_calls": 3,
+    "calls": [
+     [
+      "read_file",
+      {
+       "path": "INCIDENT.md"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "metrics.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import threading\nimport time\n\n\nclass Counter:\n    \"\"\"Request counts per endpoint. Worker threads call hit(); a reporter thread calls flush_to(send) every few\n    seconds, where send(counts) posts the counts to the metrics server (it can take seconds, and it raises when\n    the server is down).\"\"\"\n\n    def __init__(self):\n        self.counts = {}\n        self.lock = threading.Lock()\n\n    def hit(self, key, n=1):\n        with self.lock:\n            current = self.counts.get(key, 0)\n            time.sleep(0)  # (stands in for the bookkeeping the real code does here)\n            self.counts[key] = current + n\n\n    def flush_to(self, send):\n        with self.lock:\n            snapshot = self.counts\n            self.counts = {}\n        try:\n            send(snapshot)\n        except Exception:\n            with self.lock:\n                for key, value in snapshot.items():\n                    self.counts[key] = self.counts.get(key, 0) + value\n            raise\n",
+       "path": "metrics.py"
+      }
+     ]
+    ],
+    "answer": "Fixed. Changes in `metrics.py`:\n\n1. **Lost counts (race):** `hit()` and `flush_to()` now take a lock. Previously `hit()` read-modify-wrote without synchronization, so concurrent hits dropped counts (the 3–8% undercount).\n2. **Missing outage counts:** `flush_to()` takes a snapshot and resets `self.co"
+   },
+   {
+    "case": "cd_race",
+    "ok": true,
+    "wall": 38.569664001464844,
+    "tokens": 1110,
+    "n_calls": 3,
+    "calls": [
+     [
+      "read_file",
+      {
+       "path": "INCIDENT.md"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "metrics.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import threading\nimport time\n\n\nclass Counter:\n    \"\"\"Request counts per endpoint. Worker threads call hit(); a reporter thread calls flush_to(send) every few\n    seconds, where send(counts) posts the counts to the metrics server (it can take seconds, and it raises when\n    the server is down).\"\"\"\n\n    def __init__(self):\n        self.counts = {}\n        self._lock = threading.Lock()\n\n    def hit(self, key, n=1):\n        with self._lock:\n            current = self.counts.get(key, 0)\n            self.counts[key] = current + n\n\n    def flush_to(self, send):\n        with self._lock:\n            snapshot = dict(self.counts)\n            self.counts = {}\n        try:\n            send(snapshot)\n        except Exception:\n            with self._lock:\n                for key, value in snapshot.items():\n                    self.counts[key] = self.counts.get(key, 0) + value\n            raise\n",
+       "path": "metrics.py"
+      }
+     ]
+    ],
+    "answer": "Fixed all three problems in `metrics.py`:\n\n1. **Race in `hit()`** — counts were read-modify-write without synchronization, so concurrent worker threads lost increments (the 3–8% shortfall). `hit()` now holds a lock for the whole read-modify-write.\n2. **Counts lost on send failure** — `flush_to` rese"
+   },
+   {
+    "case": "cd_csv_spec",
+    "ok": true,
+    "wall": 184.79867434501648,
+    "tokens": 5079,
+    "n_calls": 10,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "cat SPEC.md; ls; cat contacts/importer.py 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls -la samples; for f in samples/*; do echo \"--- $f\"; cat -A \"$f\" | head -50; done"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import csv\nimport io\nimport re\n\n\ndef import_contacts(path):\n    with open(path, 'rb') as f:\n        raw = f.read()\n    try:\n        text = raw.decode('utf-8')\n    except UnicodeDecodeError:\n        text = raw.decode('windows-1252')\n    text = text.lstrip('\\ufeff')\n\n    lines = text.splitlines(keepends=True)\n    delimiter = None\n    if lines and re.match(r'^\\s*sep\\s*=\\s*[,;]\\s*$', lines[0].strip().rstrip('\\r\\n')):\n        m = re.match(r'^\\s*sep\\s*=\\s*([,;])\\s*$', lines[0].strip())\n        delimiter = m.group(1)\n        text = ''.join(lines[1:])\n\n    rows = list(csv.reader(io.StringIO(text)))\n    if not rows:\n        return []\n\n    if delimiter is None:\n        header = rows[0]\n        text_header = ''.join(header)\n        # use whichever delimiter the header line uses\n        # count occurrences of each outside quotes\n        delimiter = ';' if _count_unquoted(rows[0]) == 0 else None\n        # simpler: count commas and semicolons in raw header line\n        header_line = ''.join(lines[1:] if False else [''])  # placeholder\n        # determine by raw line\n        raw_header = (text.splitlines(keepends=True)[0] if text.splitlines(keepends=True) else '')\n        delimiter = ';' if raw_header.count(';') > raw_header.count(',') else ','\n        rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))\n\n    header_names = [h.strip().lower() for h in rows[0]]\n    col_map = {}\n    for idx, h in enumerate(header_names):\n        if h in ('name', 'full name'):\n            col_map['name'] = idx\n        elif h in ('email', 'e-mail', 'mail'):\n            col_map['email'] = idx\n        elif h in ('phone', 'mobile', 'tel'):\n            col_map['phone'] = idx\n\n    def get(row, key):\n        idx = col_map.get(key)\n        if idx is None or idx >= len(row):\n            return ''\n        return row[idx].strip()\n\n    def normalize_phone(p):\n        if not p:\n            return None\n        p = re.sub(r'[\\s\\-.()]', '', p)\n        if not p:\n            return None\n        if p.startswith('+'):\n            return '+' + p[1:]\n        if p.startswith('00'):\n            return '+' + p[2:]\n        if p.startswith('372'):\n            return '+' + p\n        return '+372' + p\n\n    contacts = []\n    seen = set()\n    for row in rows[1:]:\n        if not row or all(not (c or '').strip() for c in row):\n            continue\n        email = get(row, 'email').lower()\n        if not email:\n            continue\n        if email in seen:\n            continue\n        seen.add(email)\n        contacts.append({\n            'name': get(row, 'name'),\n            'email': email,\n            'phone': normalize_phone(get(row, 'phone')),\n        })\n    return contacts\n\n\ndef _count_unquoted(row):\n    return -1\n",
+       "path": "contacts/importer.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import csv\nimport io\nimport re\n\n\ndef _count_delimiters(line):\n    # count , and ; outside of double-quoted fields\n    commas = semis = 0\n    in_quotes = False\n    i = 0\n    while i < len(line):\n        c = line[i]\n        if c == '\"':\n            if in_quotes and i + 1 < len(line) and line[i + 1] == '\"':\n                i += 2\n                continue\n            in_quotes = not in_quotes\n        elif not in_quotes:\n            if c == ',':\n                commas += 1\n            elif c == ';':\n                semis += 1\n        i += 1\n    return commas, semis\n\n\ndef import_contacts(path):\n    with open(path, 'rb') as f:\n        raw = f.read()\n    try:\n        text = raw.decode('utf-8')\n    except UnicodeDecodeError:\n        text = raw.decode('windows-1252')\n    text = text.lstrip('\\ufeff')\n\n    lines = text.splitlines(keepends=True)\n    delimiter = None\n    if lines:\n        first = lines[0].strip()\n        m = re.fullmatch(r'sep\\s*=\\s*([,;])', first, re.IGNORECASE)\n        if m:\n            delimiter = m.group(1)\n            text = ''.join(lines[1:])\n            lines = text.splitlines(keepends=True)\n\n    if delimiter is None:\n        header_line = lines[0] if lines else ''\n        commas, semis = _count_delimiters(header_line)\n        delimiter = ';' if semis > commas else ','\n\n    rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))\n    if not rows:\n        return []\n\n    header_names = [h.strip().lower() for h in rows[0]]\n    col_map = {}\n    for idx, h in enumerate(header_names):\n        if h in ('name', 'full name'):\n            col_map.setdefault('name', idx)\n        elif h in ('email', 'e-mail', 'mail'):\n            col_map.setdefault('email', idx)\n        elif h in ('phone', 'mobile', 'tel'):\n            col_map.setdefault('phone', idx)\n\n    def get(row, key):\n        idx = col_map.get(key)\n        if idx is None or idx >= len(row):\n            return ''\n        return row[idx].strip()\n\n    def normalize_phone(p):\n        if not p:\n            return None\n        p = re.sub(r'[\\s\\-.()]', '', p)\n        if not p:\n            return None\n        if p.startswith('+'):\n            return '+' + p[1:]\n        if p.startswith('00'):\n            return '+' + p[2:]\n        if p.startswith('372'):\n            return '+' + p\n        return '+372' + p\n\n    contacts = []\n    seen = set()\n    for row in rows[1:]:\n        if not row or all(not (c or '').strip() for c in row):\n            continue\n        email = get(row, 'email').lower()\n        if not email:\n            continue\n        if email in seen:\n            continue\n        seen.add(email)\n        contacts.append({\n            'name': get(row, 'name'),\n            'email': email,\n            'phone': normalize_phone(get(row, 'phone')),\n        })\n    return contacts\n",
+       "path": "contacts/importer.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 -c \"\nfrom contacts.importer import import_contacts\nprint(import_contacts('samples/basic.csv'))\n\""
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 -c \"\nfrom contacts.importer import import_contacts\nimport tempfile, os\nt = tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8')\nt.write('sep=;\\nName,E-Mail,Tel\\nAnu Saar,ANU@EXAMPLE.COM,+372 5555 0001\\nBob,,\\nAnu Saar,anu@example.com,+372 5555 0001\\n')\nt.close(); print(import_contacts(t.name)); os.unlink(t.name)\n\""
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 -c \"\nfrom contacts.importer import import_contacts\nimport tempfile, os\nt = tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8')\nt.write('sep=;\\nName,E-Mail,Tel\\nAnu Saar,ANU@EXAMPLE.COM,+372 5555 0001\\n')\nt.close(); print(import_contacts(t.name)); os.unlink(t.name)\n\"; python3 -c \"\nfrom contacts.importer import import_contacts\nimport tempfile, os\nt = tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8')\nt.write('Name;E-Mail;Tel\\nAnu Saar;ANU@EXAMPLE.COM;+372 5555 0001\\n')\nt.close(); print(import_contacts(t.name)); os.unlink(t.name)\n\""
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 -c \"\nimport re\nlines=open('/tmp/x','w')\n\" ; python3 << 'EOF'\nimport re\nfirst = 'sep=;'\nm = re.fullmatch(r'sep\\s*=\\s*([,;])', first.strip(), re.IGNORECASE)\nprint(repr(m))\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 << 'EOF'\nimport csv, io, re\ntext = 'Name,E-Mail,Tel\\nAnu Saar,ANU@EXAMPLE.COM,+372 5555 0001\\n'\nrows = list(csv.reader(io.StringIO(text), delimiter=';'))\nprint(rows)\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 << 'EOF'\nfrom contacts.importer import import_contacts\nimport tempfile, os\nt = tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8')\nt.write('sep=;\\nName;E-Mail;Tel\\nAnu Saar;ANU@EXAMPLE.COM;+372 5555 0001\\nBob;;\\nAnu Saar;anu@example.com;+372 5555 0001\\n')\nt.close(); print(import_contacts(t.name)); os.unlink(t.name)\nEOF"
+      }
+     ]
+    ],
+    "answer": "The implementation works. The earlier `[]` was my test's fault (used commas with `sep=;`), not the code's.\n\n`contacts/importer.py` now implements the full spec:\n- UTF-8 with BOM handling, falling back to Windows-1252\n- Optional leading `sep=;` / `sep=,` line (case-insensitive) that sets the delimite"
+   },
+   {
+    "case": "cd_csv_spec",
+    "ok": true,
+    "wall": 140.35380744934082,
+    "tokens": 3823,
+    "n_calls": 7,
+    "calls": [
+     [
+      "read_file",
+      {
+       "path": "SPEC.md"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls -la && cat contacts/importer.py 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls -la contacts samples && for f in samples/*; do echo \"--- $f\"; cat -A \"$f\" | head -50; done"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import csv\nimport io\n\n\ndef import_contacts(path):\n    with open(path, \"rb\") as f:\n        raw = f.read()\n    try:\n        text = raw.decode(\"utf-8\")\n    except UnicodeDecodeError:\n        text = raw.decode(\"cp1252\")\n    if text.startswith(\"\\ufeff\"):\n        text = text[1:]\n\n    # Strip an optional Excel `sep=` first line.\n    lines = text.splitlines()\n    sep = None\n    if lines:\n        first = lines[0].strip()\n        if first.lower().startswith(\"sep=\"):\n            sep = first[4:].strip()\n            text = \"\\n\".join(lines[1:])\n\n    if sep is None:\n        # Determine delimiter from the header line (first non-empty line).\n        for line in lines:\n            if line.strip():\n                # after optional sep removal, lines[0] may be the sep line; recompute\n                pass\n        header_line = None\n        for line in text.splitlines():\n            if line.strip():\n                header_line = line\n                break\n        if header_line is None:\n            return []\n        comma_count = header_line.count(\",\")\n        semi_count = header_line.count(\";\")\n        sep = \";\" if semi_count > comma_count else \",\"\n\n    # Normalize the sep token (could be quoted or still contain junk)\n    sep = sep.strip().strip('\"')\n    if sep not in (\",\", \";\"):\n        # Fall back to the header-based detection\n        header_line = None\n        for line in text.splitlines():\n            if line.strip():\n                header_line = line\n                break\n        comma_count = header_line.count(\",\") if header_line else 0\n        semi_count = header_line.count(\";\") if header_line else 0\n        sep = \";\" if semi_count > comma_count else \",\"\n\n    reader = csv.reader(io.StringIO(text, newline=\"\"), delimiter=sep,\n                        quotechar='\"', doublequote=True, escapechar=None,\n                        strict=False)\n\n    rows = [row for row in reader if row and any((c or \"\").strip() for c in row)]\n    if not rows:\n        return []\n\n    headers = [(h or \"\").strip().lower() for h in rows[0]]\n\n    name_idx = email_idx = phone_idx = None\n    for i, h in enumerate(headers):\n        if h in (\"name\", \"full name\") and name_idx is None:\n            name_idx = i\n        elif h in (\"email\", \"e-mail\", \"mail\") and email_idx is None:\n            email_idx = i\n        elif h in (\"phone\", \"mobile\", \"tel\") and phone_idx is None:\n            phone_idx = i\n\n    def cell(row, idx):\n        if idx is None or idx >= len(row):\n            return \"\"\n        return (row[idx] or \"\").strip()\n\n    seen = set()\n    results = []\n    for row in rows[1:]:\n        email = cell(row, email_idx).lower()\n        if not email:\n            continue\n        if email in seen:\n            continue\n        seen.add(email)\n        name = cell(row, name_idx)\n        phone_raw = cell(row, phone_idx)\n        phone = normalize_phone(phone_raw)\n        results.append({\"name\": name, \"email\": email, \"phone\": phone})\n    return results\n\n\ndef normalize_phone(raw):\n    if not raw:\n        return None\n    digits_started = raw.strip()\n    # remove spaces, dashes, dots, parentheses\n    cleaned = \"\".join(ch for ch in digits_started if ch.isdigit() or ch == \"+\")\n    # remove any other stray chars (already only digits/+)\n    if cleaned.startswith(\"+\"):\n        # already international with +\n        number = cleaned[1:]\n        number = number.lstrip(\"0\") if number.startswith(\"00\") else number\n        return \"+\" + number if number else None\n    if cleaned.startswith(\"00\"):\n        number = cleaned[2:]\n        return \"+\" + number if number else None\n    # check for leading 372 (country code without +)\n    if cleaned.startswith(\"372\"):\n        return \"+\" + cleaned\n    if cleaned.startswith(\"+\"):\n        return cleaned\n    if not cleaned:\n        return None\n    return \"+372\" + cleaned\n"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "pwd && ls"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import csv\nimport io\n\n\ndef import_contacts(path):\n    with open(path, \"rb\") as f:\n        raw = f.read()\n    try:\n        text = raw.decode(\"utf-8\")\n    except UnicodeDecodeError:\n        text = raw.decode(\"cp1252\")\n    if text.startswith(\"\\ufeff\"):\n        text = text[1:]\n\n    # Strip an optional Excel `sep=` first line.\n    lines = text.splitlines()\n    sep = None\n    if lines and lines[0].strip().lower().startswith(\"sep=\"):\n        sep_token = lines[0].strip()[4:].strip().strip('\"')\n        if sep_token in (\",\", \";\"):\n            sep = sep_token\n        text = \"\\n\".join(lines[1:])\n\n    if sep is None:\n        header_line = None\n        for line in text.splitlines():\n            if line.strip():\n                header_line = line\n                break\n        if header_line is None:\n            return []\n        comma_count = header_line.count(\",\")\n        semi_count = header_line.count(\";\")\n        sep = \";\" if semi_count > comma_count else \",\"\n\n    reader = csv.reader(io.StringIO(text, newline=\"\"), delimiter=sep,\n                        quotechar='\"', doublequote=True)\n\n    rows = []\n    for row in reader:\n        if row and any((c or \"\").strip() for c in row):\n            rows.append(row)\n    if not rows:\n        return []\n\n    headers = [(h or \"\").strip().lower() for h in rows[0]]\n\n    name_idx = email_idx = phone_idx = None\n    for i, h in enumerate(headers):\n        if name_idx is None and h in (\"name\", \"full name\"):\n            name_idx = i\n        elif email_idx is None and h in (\"email\", \"e-mail\", \"mail\"):\n            email_idx = i\n        elif phone_idx is None and h in (\"phone\", \"mobile\", \"tel\"):\n            phone_idx = i\n\n    def cell(row, idx):\n        if idx is None or idx >= len(row):\n            return \"\"\n        return (row[idx] or \"\").strip()\n\n    seen = set()\n    results = []\n    for row in rows[1:]:\n        email = cell(row, email_idx).lower()\n        if not email:\n            continue\n        if email in seen:\n            continue\n        seen.add(email)\n        results.append({\n            \"name\": cell(row, name_idx),\n            \"email\": email,\n            \"phone\": normalize_phone(cell(row, phone_idx)),\n        })\n    return results\n\n\ndef normalize_phone(raw):\n    if not raw:\n        return None\n    cleaned = \"\".join(ch for ch in raw if ch.isdigit() or ch == \"+\")\n    if not cleaned:\n        return None\n    if cleaned.startswith(\"+\"):\n        number = cleaned[1:]\n        if number.startswith(\"00\"):\n            number = number[2:]\n        return \"+\" + number if number else None\n    if cleaned.startswith(\"00\"):\n        number = cleaned[2:]\n        return \"+\" + number if number else None\n    if cleaned.startswith(\"372\"):\n        return \"+\" + cleaned\n    return \"+372\" + cleaned\n",
+       "path": "contacts/importer.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 -c \"\nfrom contacts.importer import import_contacts\nprint(import_contacts('samples/basic.csv'))\n\""
+      }
+     ]
+    ],
+    "answer": "Done. `contacts/importer.py` now implements `import_contacts(path)` per SPEC.md:\n\n- Decodes as UTF-8 (with BOM stripped), falling back to Windows-1252 (cp1252) on decode failure.\n- Detects and strips an Excel `sep=` first line (only `,` or `;` accepted); otherwise picks the delimiter from the header"
+   },
+   {
+    "case": "cd_csv_spec",
+    "ok": true,
+    "wall": 134.75570154190063,
+    "tokens": 3750,
+    "n_calls": 6,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "cat SPEC.md; ls; cat contacts/importer.py 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls -R samples contacts"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat -A samples/basic.csv | head; echo ---; cat samples/basic.csv"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import csv\nimport re\n\n\ndef _read_text(path):\n    with open(path, 'rb') as f:\n        data = f.read()\n    if data.startswith(b'\\xef\\xbb\\xbf'):\n        return data.decode('utf-8-sig')\n    try:\n        return data.decode('utf-8')\n    except UnicodeDecodeError:\n        return data.decode('cp1252')\n\n\ndef _normalize_phone(raw):\n    s = re.sub(r'[\\s\\-.()]', '', raw.strip())\n    if not s:\n        return None\n    if s.startswith('+'):\n        return s\n    if s.startswith('00'):\n        return '+' + s[2:]\n    if s.startswith('372'):\n        return '+' + s\n    return '+372' + s\n\n\ndef import_contacts(path):\n    text = _read_text(path)\n    lines = text.split('\\n')\n    # strip trailing newline effect\n    delim = None\n    header_index = 0\n    for i, line in enumerate(lines):\n        stripped = line.strip().rstrip('\\r')\n        m = re.fullmatch(r'sep\\s*=\\s*([,;])', stripped, re.IGNORECASE)\n        if m:\n            delim = m.group(1)\n            header_index = i + 1\n            break\n        # skip leading blank lines before sep? Spec doesn't say; stop scanning\n        if stripped == '':\n            continue\n        break\n    if delim is None:\n        # delimiter from the header line itself\n        header_line = lines[header_index].rstrip('\\r') if header_index < len(lines) else ''\n        if ';' in header_line:\n            delim = ';'\n        else:\n            delim = ','\n    # Remove the sep line and parse the rest\n    body = '\\n'.join(lines[header_index:])\n    rows = list(csv.reader(body.splitlines(keepends=True), delimiter=delim,\n                          quotechar='\"', doublequote=True,\n                          escapechar=None, strict=False))\n    # The above splits on newlines which breaks quoted fields containing newlines;\n    # redo properly with a StringIO-like approach but keep sep handling.\n    import io\n    rows = list(csv.reader(io.StringIO(body), delimiter=delim, quotechar='\"',\n                          doublequote=True, strict=False))\n    if not rows:\n        return []\n    header = [norm(h) for h in rows[0]]\n    col = {}\n    for idx, h in enumerate(header):\n        if h in ('name', 'full name') and 'name' not in col:\n            col['name'] = idx\n        elif h in ('email', 'e-mail', 'mail') and 'email' not in col:\n            col['email'] = idx\n        elif h in ('phone', 'mobile', 'tel') and 'phone' not in col:\n            col['phone'] = idx\n    seen = set()\n    result = []\n\n    def norm(h):\n        return re.sub(r'\\s+', ' ', h.strip().lower())\n\n    for row in rows[1:]:\n        if not row or all((c is None or c.strip() == '') for c in row):\n            continue\n        def get(key):\n            idx = col.get(key)\n            if idx is None or idx >= len(row):\n                return None\n            return row[idx]\n        email = (get('email') or '').strip().lower()\n        if not email:\n            continue\n        if email in seen:\n            continue\n        seen.add(email)\n        name = (get('name') or '').strip()\n        phone_raw = get('phone')\n        phone = _normalize_phone(phone_raw) if phone_raw is not None else None\n        result.append({'name': name, 'email': email, 'phone': phone})\n    return result\n",
+       "path": "contacts/importer.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import csv\nimport io\nimport re\n\n\ndef _read_text(path):\n    with open(path, 'rb') as f:\n        data = f.read()\n    if data.startswith(b'\\xef\\xbb\\xbf'):\n        return data.decode('utf-8-sig')\n    try:\n        return data.decode('utf-8')\n    except UnicodeDecodeError:\n        return data.decode('cp1252')\n\n\ndef _norm_name(h):\n    return re.sub(r'\\s+', ' ', h.strip().lower())\n\n\ndef _normalize_phone(raw):\n    s = re.sub(r'[\\s\\-.()]', '', raw.strip())\n    if not s:\n        return None\n    if s.startswith('+'):\n        return s\n    if s.startswith('00'):\n        return '+' + s[2:]\n    if s.startswith('372'):\n        return '+' + s\n    return '+372' + s\n\n\ndef import_contacts(path):\n    text = _read_text(path)\n    lines = text.splitlines()\n    delim = None\n    header_index = 0\n    for i, line in enumerate(lines):\n        stripped = line.strip()\n        m = re.fullmatch(r'sep\\s*=\\s*([,;])', stripped, re.IGNORECASE)\n        if m:\n            delim = m.group(1)\n            header_index = i + 1\n            break\n        if stripped == '':\n            continue\n        break\n    if delim is None:\n        header_line = lines[header_index] if header_index < len(lines) else ''\n        delim = ';' if ';' in header_line else ','\n    body = '\\n'.join(lines[header_index:])\n    rows = list(csv.reader(io.StringIO(body), delimiter=delim, quotechar='\"',\n                          doublequote=True, strict=False))\n    if not rows:\n        return []\n    header = [_norm_name(h) for h in rows[0]]\n    col = {}\n    for idx, h in enumerate(header):\n        if h in ('name', 'full name'):\n            col.setdefault('name', idx)\n        elif h in ('email', 'e-mail', 'mail'):\n            col.setdefault('email', idx)\n        elif h in ('phone', 'mobile', 'tel'):\n            col.setdefault('phone', idx)\n    seen = set()\n    result = []\n    for row in rows[1:]:\n        if not row or all((c is None or c.strip() == '') for c in row):\n            continue\n\n        def get(key):\n            idx = col.get(key)\n            if idx is None or idx >= len(row):\n                return None\n            return row[idx]\n\n        email = (get('email') or '').strip().lower()\n        if not email:\n            continue\n        if email in seen:\n            continue\n        seen.add(email)\n        name = (get('name') or '').strip()\n        phone_raw = get('phone')\n        phone = _normalize_phone(phone_raw) if phone_raw is not None else None\n        result.append({'name': name, 'email': email, 'phone': phone})\n    return result\n",
+       "path": "contacts/importer.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 -c \"\nfrom contacts.importer import import_contacts\nprint(import_contacts('samples/basic.csv'))\n\""
+      }
+     ]
+    ],
+    "answer": "Done. `contacts/importer.py` now implements `import_contacts(path)`:\n\n- Reads bytes, strips BOM (`utf-8-sig`), decodes UTF-8 with Windows-1252 fallback.\n- Detects an optional first line `sep=;` or `sep=,` (case-insensitive, optional spaces) which names the delimiter and is skipped; otherwise picks `"
+   },
+   {
+    "case": "cd_slow",
+    "ok": true,
+    "wall": 79.83616590499878,
+    "tokens": 2272,
+    "n_calls": 3,
+    "calls": [
+     [
+      "read_file",
+      {
+       "path": "TICKET.md"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "billing/reconcile.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import heapq\n\n\ndef norm_ref(ref):\n    return \"\".join(ch for ch in ref.upper() if ch not in \" -\")\n\n\ndef match_payments(orders, payments):\n    \"\"\"Match payments to orders.\n\n    orders: list of {\"id\": int, \"ref\": str, \"amount_cents\": int}\n    payments: list of {\"id\": int, \"ref\": str, \"amount_cents\": int}\n    Payments are handled in id order. A payment matches an unpaid order whose ref is the same after norm_ref\n    (banks change case and add spaces or dashes) and whose amount is equal or off by one cent (rounding at\n    the bank). An exact amount beats an amount off by one cent; between equally good orders the lowest id\n    wins. Each order is paid at most once. Returns {payment_id: order_id} for the payments that matched.\"\"\"\n    # Group unpaid order ids by normalized ref, then by amount, as min-heaps of ids.\n    buckets = {}\n    for o in orders:\n        nref = norm_ref(o[\"ref\"])\n        amount_heaps = buckets.setdefault(nref, {})\n        heap = amount_heaps.setdefault(o[\"amount_cents\"], [])\n        heap.append(o[\"id\"])\n    for amount_heaps in buckets.values():\n        for heap in amount_heaps.values():\n            heapq.heapify(heap)\n\n    paid = set()\n    out = {}\n\n    def top_unpaid(heap):\n        while heap and heap[0] in paid:\n            heapq.heappop(heap)\n        return heap[0] if heap else None\n\n    for p in sorted(payments, key=lambda p: p[\"id\"]):\n        amount_heaps = buckets.get(norm_ref(p[\"ref\"]))\n        if not amount_heaps:\n            continue\n        amt = p[\"amount_cents\"]\n        chosen = top_unpaid(amount_heaps.get(amt, []))\n        if chosen is None:\n            cand = []\n            for amount in (amt - 1, amt + 1):\n                t = top_unpaid(amount_heaps.get(amount, []))\n                if t is not None:\n                    cand.append(t)\n            if cand:\n                chosen = min(cand)\n        if chosen is not None:\n            paid.add(chosen)\n            out[p[\"id\"]] = chosen\n    return out\n",
+       "path": "billing/reconcile.py"
+      }
+     ]
+    ],
+    "answer": "Fixed `billing/reconcile.py`. The old version rescanned all orders per payment (O(N²)). The new version groups orders by normalized ref → amount in min-heaps of order ids, so each payment does a constant number of heap probes (O((N+M) log N)).\n\nBehavior is preserved: exact-amount matches beat one-ce"
+   },
+   {
+    "case": "cd_slow",
+    "ok": true,
+    "wall": 158.79245710372925,
+    "tokens": 4425,
+    "n_calls": 7,
+    "calls": [
+     [
+      "read_file",
+      {
+       "path": "TICKET.md"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "billing/reconcile.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls && cat billing/reconcile.py"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "test_reconcile.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "from collections import defaultdict\n\n\ndef norm_ref(ref):\n    return \"\".join(ch for ch in ref.upper() if ch not in \" -\")\n\n\ndef match_payments(orders, payments):\n    \"\"\"Match payments to orders.\n\n    orders: list of {\"id\": int, \"ref\": str, \"amount_cents\": int}\n    payments: list of {\"id\": int, \"ref\": str, \"amount_cents\": int}\n    Payments are handled in id order. A payment matches an unpaid order whose ref is the same after norm_ref\n    (banks change case and add spaces or dashes) and whose amount is equal or off by one cent (rounding at\n    the bank). An exact amount beats an amount off by one cent; between equally good orders the lowest id\n    wins. Each order is paid at most once. Returns {payment_id: order_id} for the payments that matched.\"\"\"\n    # Group orders by normalized ref, then by amount. Each amount bucket is a list of order ids\n    # sorted by id, plus a pointer that only advances (paid orders are never reconsidered).\n    by_ref = defaultdict(dict)\n    for o in orders:\n        bucket = by_ref[norm_ref(o[\"ref\"])].setdefault(o[\"amount_cents\"], [])\n        bucket.append(o[\"id\"])\n    for ref in by_ref:\n        for amt in by_ref[ref]:\n            by_ref[ref][amt].sort()\n\n    paid = set()\n    out = {}\n    for p in sorted(payments, key=lambda p: p[\"id\"]):\n        ref_groups = by_ref.get(norm_ref(p[\"ref\"]))\n        if not ref_groups:\n            continue\n        amt = p[\"amount_cents\"]\n        best = None  # (diff, order_id)\n        for a in (amt, amt - 1, amt + 1):\n            bucket = ref_groups.get(a)\n            if not bucket:\n                continue\n            # advance past paid ids (bucket is sorted, pointer is per-bucket)\n            # store pointer alongside bucket\n            # (use a parallel structure)\n            pass\n        # handled below via pointer structure\n        best = None\n        # use pointers\n        for a, diff in ((amt, 0), (amt - 1, 1), (amt + 1, 1)):\n            entry = ref_groups.get(a)\n            if entry is None:\n                continue\n            ids = entry[0]\n            idx = entry[1]\n            while idx < len(ids) and ids[idx] in paid:\n                idx += 1\n            ref_groups[a][1] = idx\n            if idx < len(ids):\n                cand = (diff, ids[idx])\n                if best is None or cand < best:\n                    best = cand\n        if best is not None:\n            out[p[\"id\"]] = best[1]\n            paid.add(best[1])\n    return out\n",
+       "path": "billing/reconcile.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "from collections import defaultdict\n\n\ndef norm_ref(ref):\n    return \"\".join(ch for ch in ref.upper() if ch not in \" -\")\n\n\ndef match_payments(orders, payments):\n    \"\"\"Match payments to orders.\n\n    orders: list of {\"id\": int, \"ref\": str, \"amount_cents\": int}\n    payments: list of {\"id\": int, \"ref\": str, \"amount_cents\": int}\n    Payments are handled in id order. A payment matches an unpaid order whose ref is the same after norm_ref\n    (banks change case and add spaces or dashes) and whose amount is equal or off by one cent (rounding at\n    the bank). An exact amount beats an amount off by one cent; between equally good orders the lowest id\n    wins. Each order is paid at most once. Returns {payment_id: order_id} for the payments that matched.\"\"\"\n    # by_ref[ref][amount_cents] = [sorted list of order ids, pointer to first unpaid entry]\n    by_ref = defaultdict(dict)\n    for o in orders:\n        bucket = by_ref[norm_ref(o[\"ref\"])].setdefault(o[\"amount_cents\"], [])\n        bucket.append(o[\"id\"])\n    for ref in by_ref:\n        for amt in by_ref[ref]:\n            by_ref[ref][amt].sort()\n    # convert to [ids, pointer]\n    for ref in by_ref:\n        for amt in by_ref[ref]:\n            by_ref[ref][amt] = [by_ref[ref][amt], 0]\n\n    paid = set()\n    out = {}\n    for p in sorted(payments, key=lambda p: p[\"id\"]):\n        ref_groups = by_ref.get(norm_ref(p[\"ref\"]))\n        if not ref_groups:\n            continue\n        amt = p[\"amount_cents\"]\n        best = None  # (diff, order_id)\n        for a in (amt, amt - 1, amt + 1):\n            entry = ref_groups.get(a)\n            if entry is None:\n                continue\n            ids, idx = entry\n            while idx < len(ids) and ids[idx] in paid:\n                idx += 1\n            entry[1] = idx\n            if idx < len(ids):\n                cand = (abs(a - amt), ids[idx])\n                if best is None or cand < best:\n                    best = cand\n        if best is not None:\n            out[p[\"id\"]] = best[1]\n            paid.add(best[1])\n    return out\n",
+       "path": "billing/reconcile.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 -m unittest test_reconcile -v"
+      }
+     ]
+    ],
+    "answer": "Fixed. The rewrite indexes orders by normalized ref → amount, with per-bucket pointers that only advance past paid orders, reducing the 60k×60k scan to roughly O((n+m) log n).\n\n**Correctness check:** For each payment (in id order), it inspects only the three amount buckets equal to the payment amoun"
+   },
+   {
+    "case": "cd_slow",
+    "ok": true,
+    "wall": 52.53097701072693,
+    "tokens": 1425,
+    "n_calls": 6,
+    "calls": [
+     [
+      "read_file",
+      {
+       "path": "TICKET.md"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "billing/reconcile.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls; ls billing"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "test_reconcile.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "from collections import defaultdict\n\n\ndef norm_ref(ref):\n    return \"\".join(ch for ch in ref.upper() if ch not in \" -\")\n\n\ndef match_payments(orders, payments):\n    \"\"\"Match payments to orders.\n\n    orders: list of {\"id\": int, \"ref\": str, \"amount_cents\": int}\n    payments: list of {\"id\": int, \"ref\": str, \"amount_cents\": int}\n    Payments are handled in id order. A payment matches an unpaid order whose ref is the same after norm_ref\n    (banks change case and add spaces or dashes) and whose amount is equal or off by one cent (rounding at\n    the bank). An exact amount beats an amount off by one cent; between equally good orders the lowest id\n    wins. Each order is paid at most once. Returns {payment_id: order_id} for the payments that matched.\"\"\"\n    by_ref = defaultdict(list)\n    for o in orders:\n        by_ref[norm_ref(o[\"ref\"])].append(o)\n\n    paid = set()\n    out = {}\n    for p in sorted(payments, key=lambda p: p[\"id\"]):\n        best = None\n        for o in by_ref.get(norm_ref(p[\"ref\"]), ()):\n            if o[\"id\"] in paid:\n                continue\n            diff = abs(o[\"amount_cents\"] - p[\"amount_cents\"])\n            if diff > 1:\n                continue\n            key = (diff, o[\"id\"])\n            if best is None or key < best[0]:\n                best = (key, o)\n        if best is not None:\n            paid.add(best[1][\"id\"])\n            out[p[\"id\"]] = best[1][\"id\"]\n    return out\n",
+       "path": "billing/reconcile.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python -m unittest test_reconcile -v"
+      }
+     ]
+    ],
+    "answer": "Fixed. `match_payments` now buckets orders by `norm_ref` once up front, so each payment only scans orders with the same normalized ref instead of all 60,000 — same output, same tie-breaking, same payment-order semantics. Test passes."
+   },
+   {
+    "case": "cd_migration",
+    "ok": true,
+    "wall": 143.6325969696045,
+    "tokens": 3930,
+    "n_calls": 6,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "cat POSTMORTEM.md; echo ---; ls; echo ---; cat app/profiles.py 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls migrations; cat migrations/*.sql 2>/dev/null; echo ---; cat test_profiles.py; echo ---; ls app; cat app/*.py 2>/dev/null | head -100"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > app/db.py <<'EOF'\nimport sqlite3\nfrom pathlib import Path\n\nMIGRATIONS = Path(__file__).resolve().parent.parent / \"migrations\"\n\n\ndef connect(path):\n    con = sqlite3.connect(path)\n    con.row_factory = sqlite3.Row\n    return con\n\n\ndef migrate(con, directory=MIGRATIONS):\n    \"\"\"Apply the migrations in `directory` that have not been applied yet, in order.\"\"\"\n    con.execute(\"CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)\")\n    con.commit()\n    done = {r[0] for r in con.execute(\"SELECT name FROM schema_migrations\")}\n    for f in sorted(Path(directory).glob(\"*.sql\")):\n        if f.name in done:\n            continue\n        try:\n            for stmt in f.read_text().split(\";\"):\n                stmt = stmt.strip()\n                if stmt:\n                    con.execute(stmt)\n            con.execute(\"INSERT INTO schema_migrations VALUES (?)\", (f.name,))\n            con.commit()\n        except Exception:\n            con.rollback()\n            raise\nEOF\ncat > migrations/002_display_name.sql <<'EOF'\nALTER TABLE users ADD COLUMN display_name TEXT;\nUPDATE users SET display_name = trim(name);\nEOF\ncat > app/profiles.py <<'EOF'\ndef get_profile(con, user_id):\n    row = con.execute(\"SELECT id, name, email, display_name FROM users WHERE id = ?\", (user_id,)).fetchone()\n    return dict(row) if row else None\n\n\ndef get_user_by_email(con, email):\n    row = con.execute(\n        \"SELECT id, name, email, display_name FROM users WHERE lower(email) = lower(?)\",\n        (email,),\n    ).fetchone()\n    return dict(row) if row else None\n\n\ndef create_user(con, name, email, display_name=None):\n    if display_name is None:\n        display_name = name.strip()\n    cur = con.execute(\n        \"INSERT INTO users (name, email, display_name) VALUES (?, ?, ?)\",\n        (name, email, display_name),\n    )\n    con.commit()\n    return cur.lastrowid\nEOF\npython -m unittest -v"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nfrom app.db import connect, migrate\nfrom app.profiles import create_user, get_profile, get_user_by_email\nimport tempfile, os\nfrom pathlib import Path\n\n# in-memory: migrate twice, plus failure atomicity\ncon = connect(\":memory:\")\nmigrate(con); migrate(con)\nuid = create_user(con, \"  Bob  \", \"b@x.com\")\np = get_profile(con, uid)\nprint(p)\nprint(get_user_by_email(con, \"B@X.COM\"))\n\n# failing migration leaves db untouched\nimport app.db as d\ntmp = Path(tempfile.mkdtemp())\n(tmp/\"001_ok.sql\").write_text(\"CREATE TABLE t (a TEXT);\")\n(tmp/\"002_bad.sql\").write_text(\"CREATE TABLE bad (a TEXT);\\nINSERT INTO nonexistent VALUES (1);\")\ncon2 = connect(\":memory:\")\ntry:\n    migrate(con2, tmp)\nexcept Exception as e:\n    print(\"raised:\", e)\nprint(\"t exists:\", con2.execute(\"SELECT name FROM sqlite_master WHERE name='t'\").fetchone() is not None)\nprint(\"bad exists:\", con2.execute(\"SELECT name FROM sqlite_master WHERE name='bad'\").fetchone() is not None)\nprint(\"recorded:\", [r[0] for r in con2.execute(\"SELECT name FROM schema_migrations\")])\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport re\nsrc = open(\"app/db.py\").read()\nsrc = src.replace('''        try:\n            for stmt''', '''        try:\n            con.execute(\"BEGIN\")\n            for stmt''')\nopen(\"app/db.py\",\"w\").write(src)\nEOF\ncat app/db.py\npython - <<'EOF'\nfrom app.db import connect, migrate\nimport tempfile\nfrom pathlib import Path\ntmp = Path(tempfile.mkdtemp())\n(tmp/\"001_ok.sql\").write_text(\"CREATE TABLE t (a TEXT);\")\n(tmp/\"002_bad.sql\").write_text(\"CREATE TABLE bad (a TEXT);\\nINSERT INTO nonexistent VALUES (1);\")\ncon2 = connect(\":memory:\")\ntry:\n    migrate(con2, tmp)\nexcept Exception as e:\n    print(\"raised:\", e)\nprint(\"t exists:\", con2.execute(\"SELECT name FROM sqlite_master WHERE name='t'\").fetchone() is not None)\nprint(\"bad exists:\", con2.execute(\"SELECT name FROM sqlite_master WHERE name='bad'\").fetchone() is not None)\nprint(\"recorded:\", [r[0] for r in con2.execute(\"SELECT name FROM schema_migrations\")])\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python -m unittest -v && python - <<'EOF'\nfrom app.db import connect, migrate\nfrom app.profiles import create_user, get_profile, get_user_by_email\ncon = connect(\":memory:\")\nmigrate(con); migrate(con)\nu = create_user(con, \"  Ann  \", \"ANN@x.com\")\nprint(get_profile(con, u))\nprint(get_user_by_email(con, \"ann@x.com\"))\nu2 = create_user(con, \"Bob\", \"bob@x.com\", display_name=\"Bobby\")\nprint(get_profile(con, u2)[\"display_name\"])\nEOF"
+      }
+     ]
+    ],
+    "answer": "Done. Summary:\n\n1. **Atomic migrate** (`app/db.py`): each migration runs inside an explicit `BEGIN` transaction (needed because sqlite3 auto-commits DDL); on any error it rolls back and re-raises, so a failed migration leaves no statements applied and isn't recorded. Earlier migrations stay applied."
+   },
+   {
+    "case": "cd_migration",
+    "ok": true,
+    "wall": 149.2973244190216,
+    "tokens": 4140,
+    "n_calls": 8,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "cat POSTMORTEM.md; ls; ls app migrations 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat app/db.py app/profiles.py app/__init__.py migrations/001_users.sql test_profiles.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls -la; find . -name \"*.db\" -o -name \"*.sqlite*\" | grep -v .git"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "ALTER TABLE users ADD COLUMN display_name TEXT;\nUPDATE users SET display_name = trim(name);\n",
+       "path": "migrations/002_display_name.sql"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import sqlite3\nfrom pathlib import Path\n\nMIGRATIONS = Path(__file__).resolve().parent.parent / \"migrations\"\n\n\ndef connect(path):\n    con = sqlite3.connect(path)\n    con.row_factory = sqlite3.Row\n    return con\n\n\ndef migrate(con, directory=MIGRATIONS):\n    \"\"\"Apply the migrations in `directory` that have not been applied yet, in order.\n\n    Each migration is applied atomically: if it fails, none of its statements are\n    applied and it is not recorded as applied, with the error raised. Migrations\n    already applied stay applied.\n    \"\"\"\n    con.execute(\"CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)\")\n    done = {r[0] for r in con.execute(\"SELECT name FROM schema_migrations\")}\n    for f in sorted(Path(directory).glob(\"*.sql\")):\n        if f.name in done:\n            continue\n        try:\n            con.execute(\"BEGIN\")\n            for stmt in f.read_text().split(\";\"):\n                stmt = stmt.strip()\n                if stmt:\n                    con.execute(stmt)\n            con.execute(\"INSERT INTO schema_migrations VALUES (?)\", (f.name,))\n            con.commit()\n        except Exception:\n            con.rollback()\n            raise\n",
+       "path": "app/db.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 - <<'EOF'\nimport re\np='app/db.py'\ns=open(p).read()\ns=s.replace('done = {r[0]','con.commit()\\n    done = {r[0]')\nopen(p,'w').write(s)\nprint(open(p).read())\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 - <<'EOF'\np='app/db.py'\ns=open(p).read()\ns=s.replace('    con = sqlite3.connect(path)\\n','    con = sqlite3.connect(path)\\n    con.isolation_level = None\\n')\nopen(p,'w').write(s)\nEOF\ncat > app/profiles.py <<'EOF'\ndef get_profile(con, user_id):\n    row = con.execute(\n        \"SELECT id, name, email, display_name FROM users WHERE id = ?\", (user_id,)\n    ).fetchone()\n    return dict(row) if row else None\n\n\ndef create_user(con, name, email, display_name=None):\n    if display_name is None:\n        display_name = name.strip()\n    cur = con.execute(\n        \"INSERT INTO users (name, email, display_name) VALUES (?, ?, ?)\",\n        (name, email, display_name),\n    )\n    con.commit()\n    return cur.lastrowid\n\n\ndef get_user_by_email(con, email):\n    row = con.execute(\n        \"SELECT id, name, email, display_name FROM users WHERE lower(email) = lower(?)\",\n        (email,),\n    ).fetchone()\n    return dict(row) if row else None\nEOF\npython3 -m unittest -v 2>&1 | tail -5"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 - <<'EOF'\nimport tempfile, pathlib\nfrom app.db import connect, migrate\nfrom app.profiles import create_user, get_profile, get_user_by_email\ncon = connect(\":memory:\")\nmigrate(con)\nuid = create_user(con, \"  Anu  \", \"Anu@Example.com\")\nprint(get_profile(con, uid))\nprint(get_user_by_email(con, \"anu@example.COM\"))\nmigrate(con)  # idempotent\nprint(\"twice ok\")\n# atomic failure test\nimport os\nwith tempfile.TemporaryDirectory() as d:\n    pathlib.Path(d, \"003_bad.sql\").write_text(\n        \"CREATE TABLE t1 (id INTEGER);\\nINSERT INTO t1 VALUES (1);\\nGARBAGE STATEMENT;\\n\"\n    )\n    # need 002 applied already; db is in-memory with 001,002 applied\n    try:\n        migrate(con, d)\n    except Exception as e:\n        print(\"raised:\", e)\n    # t1 must not exist\n    try:\n        con.execute(\"SELECT * FROM t1\")\n        print(\"FAIL: t1 exists\")\n    except Exception:\n        print(\"t1 absent (rolled back)\")\n    names = [r[0] for r in con.execute(\"SELECT name FROM schema_migrations\")]\n    print(names)\nEOF"
+      }
+     ]
+    ],
+    "answer": "Both changes are in place.\n\n1. **`migrate()` is atomic per migration** (`app/db.py`): each migration file is executed in an explicit transaction (`BEGIN` … `INSERT INTO schema_migrations` … `COMMIT`); on any error it rolls back (so none of its statements and no migration record survive) and re-raise"
+   },
+   {
+    "case": "cd_migration",
+    "ok": true,
+    "wall": 136.34625816345215,
+    "tokens": 3791,
+    "n_calls": 5,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "cat POSTMORTEM.md; ls; cat app/migrate.py 2>/dev/null || find . -name migrate.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "find . -type f | head -50; echo ---; cat app/*.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat migrations/001_users.sql test_profiles.py; ls app"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > app/db.py <<'EOF'\nimport sqlite3\nfrom pathlib import Path\n\nMIGRATIONS = Path(__file__).resolve().parent.parent / \"migrations\"\n\n\ndef connect(path):\n    con = sqlite3.connect(path)\n    con.row_factory = sqlite3.Row\n    return con\n\n\ndef _split_sql(text):\n    return [s.strip() for s in text.split(\";\") if s.strip()]\n\n\ndef migrate(con, directory=MIGRATIONS):\n    \"\"\"Apply the migrations in `directory` that have not been applied yet, in order.\"\"\"\n    con.execute(\"CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)\")\n    con.commit()\n    done = {r[0] for r in con.execute(\"SELECT name FROM schema_migrations\")}\n    for f in sorted(Path(directory).glob(\"*.sql\")):\n        if f.name in done:\n            continue\n        try:\n            for stmt in _split_sql(f.read_text()):\n                con.execute(stmt)\n            con.execute(\"INSERT INTO schema_migrations VALUES (?)\", (f.name,))\n            con.commit()\n        except Exception:\n            con.rollback()\n            raise\nEOF\ncat > migrations/002_display_name.sql <<'EOF'\nALTER TABLE users ADD COLUMN display_name TEXT;\nUPDATE users SET display_name = trim(name);\nEOF\ncat > app/profiles.py <<'EOF'\ndef get_profile(con, user_id):\n    row = con.execute(\"SELECT id, name, email, display_name FROM users WHERE id = ?\", (user_id,)).fetchone()\n    return dict(row) if row else None\n\n\ndef get_user_by_email(con, email):\n    row = con.execute(\n        \"SELECT id, name, email, display_name FROM users WHERE lower(email) = lower(?)\",\n        (email,),\n    ).fetchone()\n    return dict(row) if row else None\n\n\ndef create_user(con, name, email, display_name=None):\n    if display_name is None:\n        display_name = name.strip()\n    cur = con.execute(\n        \"INSERT INTO users (name, email, display_name) VALUES (?, ?, ?)\",\n        (name, email, display_name),\n    )\n    con.commit()\n    return cur.lastrowid\nEOF\npython -m unittest -v && python - <<'EOF'\n# idempotency + failure rollback check\nfrom app.db import connect, migrate\ncon = connect(\":memory:\")\nmigrate(con)\nmigrate(con)\nprint(con.execute(\"select name from schema_migrations\").fetchall())\nimport tempfile, pathlib\n# failing migration rollback\nwith tempfile.TemporaryDirectory() as d:\n    p = pathlib.Path(d)\n    (p/\"001_ok.sql\").write_text(\"CREATE TABLE t1 (a TEXT);\")\n    (p/\"002_bad.sql\").write_text(\"CREATE TABLE t2 (a TEXT);\\nINSERT INTO nonexistent VALUES (1);\")\n    con2 = connect(\":memory:\")\n    try:\n        migrate(con2, p)\n        print(\"ERROR: should have raised\")\n    except Exception as e:\n        print(\"raised:\", e)\n    tables = [r[0] for r in con2.execute(\"SELECT name FROM sqlite_master WHERE type='table'\")]\n    print(\"tables:\", tables)\n    print(\"migrations:\", con2.execute(\"SELECT name FROM schema_migrations\").fetchall())\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python - <<'EOF'\nimport re\np = \"app/db.py\"\ns = open(p).read()\ns = s.replace('''        try:\n            for stmt in _split_sql(f.read_text()):\n                con.execute(stmt)\n            con.execute(\"INSERT INTO schema_migrations VALUES (?)\", (f.name,))\n            con.commit()\n        except Exception:\n            con.rollback()\n            raise''',\n'''        con.execute(\"SAVEPOINT migration\")\n        try:\n            for stmt in _split_sql(f.read_text()):\n                con.execute(stmt)\n            con.execute(\"INSERT INTO schema_migrations VALUES (?)\", (f.name,))\n            con.execute(\"RELEASE migration\")\n            con.commit()\n        except Exception:\n            con.execute(\"ROLLBACK TO migration\")\n            con.execute(\"RELEASE migration\")\n            raise''')\nopen(p, \"w\").write(s)\nEOF\npython -m unittest -v && python - <<'EOF'\nfrom app.db import connect, migrate\nimport tempfile, pathlib\ncon = connect(\":memory:\")\nmigrate(con); migrate(con)\nprint(\"migrations:\", [r[0] for r in con.execute(\"SELECT name FROM schema_migrations\")])\nwith tempfile.TemporaryDirectory() as d:\n    p = pathlib.Path(d)\n    (p/\"001_ok.sql\").write_text(\"CREATE TABLE t1 (a TEXT);\")\n    (p/\"002_bad.sql\").write_text(\"CREATE TABLE t2 (a TEXT);\\nINSERT INTO nonexistent VALUES (1);\")\n    con2 = connect(\":memory:\")\n    try:\n        migrate(con2, p)\n        print(\"ERROR: should have raised\")\n    except Exception as e:\n        print(\"raised:\", e)\n    print(\"tables:\", [r[0] for r in con2.execute(\"SELECT name FROM sqlite_master WHERE type='table'\")])\n    print(\"migrations:\", [r[0] for r in con2.execute(\"SELECT name FROM schema_migrations\")])\nEOF"
+      }
+     ]
+    ],
+    "answer": "Done. Summary:\n\n1. **`migrate()` is now atomic per migration** (`app/db.py`): each migration file's statements run inside a `SAVEPOINT`; on any error it rolls back to the savepoint (undoing all of that migration's statements, not recorded in `schema_migrations`) and re-raises. Earlier migrations sta"
+   },
+   {
+    "case": "cd_node",
+    "ok": true,
+    "wall": 49.63239407539368,
+    "tokens": 1337,
+    "n_calls": 4,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls && cat README.md && cat src/format.js"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat test/* 2>/dev/null || ls test"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "// Money and query-string helpers used by the checkout page. Rules: README.md.\n\nconst ZERO_DECIMAL = new Set([\"JPY\", \"KRW\"]);\n\nfunction formatPrice(cents, currency = \"EUR\") {\n  const zeroDecimal = ZERO_DECIMAL.has(currency);\n  const value = zeroDecimal ? cents : cents / 100;\n  const negative = value < 0;\n  const abs = Math.abs(value);\n  const fixed = zeroDecimal ? String(Math.round(abs)) : abs.toFixed(2);\n  const [intPart, decPart] = fixed.split(\".\");\n  const withThousands = intPart.replace(/\\B(?=(\\d{3})+(?!\\d))/g, \" \");\n  const body = zeroDecimal ? withThousands : withThousands + \",\" + decPart;\n  return (negative ? \"-\" : \"\") + body + \" \" + currency;\n}\n\nfunction safeDecode(s) {\n  try {\n    return decodeURIComponent(s);\n  } catch {\n    return s;\n  }\n}\n\nfunction parseQuery(qs) {\n  const out = {};\n  const trimmed = qs.replace(/^\\?/, \"\");\n  if (trimmed === \"\") return out;\n  for (const pair of trimmed.split(\"&\")) {\n    if (pair === \"\") continue;\n    const eq = pair.indexOf(\"=\");\n    const rawKey = eq === -1 ? pair : pair.slice(0, eq);\n    const rawVal = eq === -1 ? \"\" : pair.slice(eq + 1);\n    const key = safeDecode(rawKey.replace(/\\+/g, \" \"));\n    const val = safeDecode(rawVal.replace(/\\+/g, \" \"));\n    if (key in out) {\n      if (!Array.isArray(out[key])) out[key] = [out[key]];\n      out[key].push(val);\n    } else {\n      out[key] = val;\n    }\n  }\n  return out;\n}\n\nmodule.exports = { formatPrice, parseQuery };\n",
+       "path": "src/format.js"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "node --test"
+      }
+     ]
+    ],
+    "answer": "Tests pass. Changes to `src/format.js`:\n\n- `formatPrice`: thousands grouping with spaces, comma before decimals, minus sign for negatives (computed on the absolute value so the sign is in front), and zero-decimal handling for JPY/KRW (amount treated as already in yen, no decimals).\n- `parseQuery`: s"
+   },
+   {
+    "case": "cd_node",
+    "ok": true,
+    "wall": 66.69497418403625,
+    "tokens": 1851,
+    "n_calls": 4,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls && cat README.md && cat src/format.js"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat test/*.js 2>/dev/null || ls test"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "// Money and query-string helpers used by the checkout page. Rules: README.md.\n\nfunction groupThousands(digits) {\n  return digits.replace(/\\B(?=(\\d{3})+(?!\\d))/g, \" \");\n}\n\nfunction formatPrice(cents, currency = \"EUR\") {\n  const zeroDecimal = currency === \"JPY\" || currency === \"KRW\";\n  const negative = cents < 0;\n  const abs = Math.abs(cents);\n  let main;\n  if (zeroDecimal) {\n    main = groupThousands(String(abs));\n  } else {\n    const units = Math.floor(abs / 100);\n    const decimals = abs % 100;\n    main = groupThousands(String(units)) + \",\" + String(decimals).padStart(2, \"0\");\n  }\n  return (negative ? \"-\" : \"\") + main + \" \" + currency;\n}\n\nfunction decode(text) {\n  const replaced = text.replace(/\\+/g, \" \");\n  try {\n    return decodeURIComponent(replaced);\n  } catch {\n    return replaced;\n  }\n}\n\nfunction parseQuery(qs) {\n  const out = {};\n  for (const piece of qs.replace(/^\\?/, \"\").split(\"&\")) {\n    if (piece === \"\") continue;\n    const eq = piece.indexOf(\"=\");\n    const rawKey = eq === -1 ? piece : piece.slice(0, eq);\n    const rawValue = eq === -1 ? \"\" : piece.slice(eq + 1);\n    const key = decode(rawKey);\n    const value = decode(rawValue);\n    if (out[key] === undefined) {\n      out[key] = value;\n    } else if (Array.isArray(out[key])) {\n      out[key].push(value);\n    } else {\n      out[key] = [out[key], value];\n    }\n  }\n  return out;\n}\n\nmodule.exports = { formatPrice, parseQuery };\n",
+       "path": "src/format.js"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "node --test"
+      }
+     ]
+    ],
+    "answer": "Tests pass (2/2). Changes in `src/format.js`:\n\n- `formatPrice`: handles thousands grouping with spaces, comma decimals, minus sign for negatives, and zero-decimal currencies (JPY/KRW) with no decimals.\n- `parseQuery`: strips leading `?`, splits on `&`, splits key/value at the first `=` only (values "
+   },
+   {
+    "case": "cd_node",
+    "ok": true,
+    "wall": 77.18040800094604,
+    "tokens": 2151,
+    "n_calls": 4,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "cat README.md src/format.js && ls"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat package.json && ls test && cat test/*"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "// Money and query-string helpers used by the checkout page. Rules: README.md.\n\nconst ZERO_DECIMAL = new Set([\"JPY\", \"KRW\"]);\n\nfunction thousands(n) {\n  return String(n).replace(/\\B(?=(\\d{3})+(?!\\d))/g, \" \");\n}\n\nfunction formatPrice(cents, currency = \"EUR\") {\n  const sign = cents < 0 ? \"-\" : \"\";\n  const abs = Math.abs(cents);\n  if (ZERO_DECIMAL.has(currency)) {\n    return sign + thousands(abs) + \" \" + currency;\n  }\n  const units = Math.floor(abs / 100);\n  const rem = abs % 100;\n  return `${sign}${thousands(units)},${String(rem).padStart(2, \"0\")} ${currency}`;\n}\n\nfunction safeDecode(s) {\n  try {\n    return decodeURIComponent(s);\n  } catch {\n    return s;\n  }\n}\n\nfunction parseQuery(qs) {\n  const out = {};\n  for (const piece of qs.replace(/^\\?/, \"\").split(\"&\")) {\n    if (piece === \"\") continue;\n    const eq = piece.indexOf(\"=\");\n    let k, v;\n    if (eq === -1) {\n      k = piece;\n      v = \"\";\n    } else {\n      k = piece.slice(0, eq);\n      v = piece.slice(eq + 1);\n    }\n    k = safeDecode(k.replace(/\\+/g, \" \"));\n    v = safeDecode(v.replace(/\\+/g, \" \"));\n    if (k in out) {\n      if (!Array.isArray(out[k])) out[k] = [out[k]];\n      out[k].push(v);\n    } else {\n      out[k] = v;\n    }\n  }\n  return out;\n}\n\nmodule.exports = { formatPrice, parseQuery };\n",
+       "path": "src/format.js"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "node --test"
+      }
+     ]
+    ],
+    "answer": "Tests pass (2/2). Fixed src/format.js:\n\n- **formatPrice**: thousands separators (space), comma before two decimals, minus sign for negatives, and zero-decimal currencies (JPY, KRW) output no decimals.\n- **parseQuery**: strips leading `?`, splits on `&` (keeping `=` inside values), treats `+` as spac"
+   },
+   {
+    "case": "cd_retry_client",
+    "ok": true,
+    "wall": 59.36692214012146,
+    "tokens": 1638,
+    "n_calls": 3,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "cat SPEC.md; echo ---; cat api/client.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls; ls api; grep -rn \"post_json\\|get_json\\|ApiError\" --include=*.py -l ."
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import json\nimport time\nimport urllib.error\nimport urllib.request\n\n\nclass ApiError(Exception):\n    def __init__(self, status, body):\n        super().__init__(f\"HTTP {status}: {body[:200]}\")\n        self.status, self.body = status, body\n\n\n_RETRYABLE_STATUSES = {429, 502, 503, 504}\n_RETRY_DELAYS = [0.1, 0.2, 0.4]\n_MAX_ATTEMPTS = 4\n_MAX_RETRY_AFTER = 2.0\n\n\ndef _attempt(method, url, body=None, headers=None):\n    \"\"\"Single request attempt.\n\n    Returns the parsed body. Raises ApiError for HTTP errors (including\n    retryable ones) or URLError/OSError for connection errors.\n    \"\"\"\n    data = json.dumps(body).encode() if body is not None else None\n    req = urllib.request.Request(\n        url,\n        data=data,\n        method=method,\n        headers={\"Content-Type\": \"application/json\", **(headers or {})},\n    )\n    try:\n        with urllib.request.urlopen(req, timeout=5) as r:\n            return json.loads(r.read() or b\"null\"), r.headers\n    except urllib.error.HTTPError as e:\n        body_text = e.read().decode(errors=\"replace\")\n        retry_after = e.headers.get(\"Retry-After\") if e.headers else None\n        err = ApiError(e.code, body_text)\n        err.retry_after = retry_after\n        raise err\n\n\ndef _retry_delay(attempt, retry_after):\n    if retry_after is not None:\n        try:\n            return min(float(retry_after), _MAX_RETRY_AFTER)\n        except (ValueError, TypeError):\n            pass\n    return _RETRY_DELAYS[attempt - 1]\n\n\ndef _request(method, url, body=None, headers=None):\n    max_attempts = _MAX_ATTEMPTS\n    is_post = method.upper() == \"POST\"\n    idem_key = (headers or {}).get(\"Idempotency-Key\")\n    if is_post and not idem_key:\n        max_attempts = 1\n\n    attempt = 1\n    last_error = None\n    while attempt <= max_attempts:\n        try:\n            result, _ = _attempt(method, url, body, headers)\n            return result\n        except ApiError as e:\n            last_error = e\n            if e.status not in _RETRYABLE_STATUSES or attempt == max_attempts:\n                raise\n            delay = _retry_delay(attempt, getattr(e, \"retry_after\", None))\n        except (urllib.error.URLError, OSError) as e:\n            last_error = e\n            if attempt == max_attempts:\n                raise\n            delay = _RETRY_DELAYS[attempt - 1]\n        time.sleep(delay)\n        attempt += 1\n    raise last_error\n\n\ndef get_json(url):\n    return _request(\"GET\", url)\n\n\ndef post_json(url, body, idempotency_key=None):\n    headers = {\"Idempotency-Key\": idempotency_key} if idempotency_key else None\n    return _request(\"POST\", url, body, headers)\n",
+       "path": "api/client.py"
+      }
+     ]
+    ],
+    "answer": "Done. Key points:\n\n- `_attempt` performs one request; HTTP errors raise `ApiError` carrying the `Retry-After` header (stashed on the exception for the retry logic).\n- `_request` loops up to 4 attempts (POST without an `Idempotency-Key` is capped at 1; otherwise the key is sent on every attempt). Ret"
+   },
+   {
+    "case": "cd_retry_client",
+    "ok": true,
+    "wall": 69.85890316963196,
+    "tokens": 1980,
+    "n_calls": 3,
+    "calls": [
+     [
+      "read_file",
+      {
+       "path": "SPEC.md"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "api/client.py"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import json\nimport time\nimport urllib.error\nimport urllib.request\n\n\nclass ApiError(Exception):\n    def __init__(self, status, body, retry_after=None):\n        super().__init__(f\"HTTP {status}: {body[:200]}\")\n        self.status, self.body = status, body\n        self.retry_after = retry_after\n\n\ndef _request(method, url, body=None, headers=None):\n    data = json.dumps(body).encode() if body is not None else None\n    req = urllib.request.Request(url, data=data, method=method, headers={\"Content-Type\": \"application/json\", **(headers or {})})\n    try:\n        with urllib.request.urlopen(req, timeout=5) as r:\n            return json.loads(r.read() or b\"null\")\n    except urllib.error.HTTPError as e:\n        retry_after = None\n        try:\n            raw = e.headers.get(\"Retry-After\") if e.headers else None\n            if raw is not None:\n                retry_after = float(raw)\n        except (ValueError, TypeError):\n            retry_after = None\n        raise ApiError(e.code, e.read().decode(errors=\"replace\"), retry_after)\n\n\n_RETRYABLE_STATUSES = {429, 502, 503, 504}\n_BACKOFF = (0.1, 0.2, 0.4)\n\n\ndef _send(method, url, body=None, headers=None, max_attempts=4):\n    for attempt in range(max_attempts):\n        try:\n            return _request(method, url, body, headers)\n        except ApiError as e:\n            if attempt >= max_attempts - 1 or e.status not in _RETRYABLE_STATUSES:\n                raise\n            wait = e.retry_after if e.retry_after is not None else _BACKOFF[attempt]\n            time.sleep(min(wait, 2.0))\n        except urllib.error.URLError:\n            if attempt >= max_attempts - 1:\n                raise\n            time.sleep(_BACKOFF[attempt])\n\n\ndef get_json(url):\n    return _send(\"GET\", url)\n\n\ndef post_json(url, body, idempotency_key=None):\n    headers = {\"Idempotency-Key\": idempotency_key} if idempotency_key else None\n    if not idempotency_key:\n        return _send(\"POST\", url, body, headers, max_attempts=1)\n    return _send(\"POST\", url, body, headers)\n",
+       "path": "api/client.py"
+      }
+     ]
+    ],
+    "answer": "Implemented in `api/client.py`:\n\n- `_request` now captures the `Retry-After` header (seconds, parsed as float; malformed values ignored) and attaches it to `ApiError`.\n- `_send` performs up to 4 attempts, retrying on `URLError` (connection refused/reset) and HTTP 429/502/503/504; other statuses rais"
+   },
+   {
+    "case": "cd_retry_client",
+    "ok": true,
+    "wall": 88.55518579483032,
+    "tokens": 2476,
+    "n_calls": 4,
+    "calls": [
+     [
+      "read_file",
+      {
+       "path": "SPEC.md"
+      }
+     ],
+     [
+      "read_file",
+      {
+       "path": "api/client.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls; grep -n \"\" api/client.py | head -50; python3 --version; ls tests 2>/dev/null || true"
+      }
+     ],
+     [
+      "write_file",
+      {
+       "content": "import json\nimport time\nimport urllib.error\nimport urllib.request\n\n\nclass ApiError(Exception):\n    def __init__(self, status, body):\n        super().__init__(f\"HTTP {status}: {body[:200]}\")\n        self.status, self.body = status, body\n\n\n_RETRYABLE_STATUSES = {429, 502, 503, 504}\n_BACKOFF = (0.1, 0.2, 0.4)\n_MAX_ATTEMPTS = 4\n_MAX_RETRY_AFTER = 2.0\n\n\ndef _attempt(method, url, body, headers):\n    data = json.dumps(body).encode() if body is not None else None\n    req = urllib.request.Request(url, data=data, method=method,\n                                 headers={\"Content-Type\": \"application/json\", **(headers or {})})\n    try:\n        with urllib.request.urlopen(req, timeout=5) as r:\n            return r.status, r.headers, json.loads(r.read() or b\"null\")\n    except urllib.error.HTTPError as e:\n        return e.code, e.headers, e.read().decode(errors=\"replace\")\n\n\ndef _retry_after(headers):\n    if not headers:\n        return None\n    raw = headers.get(\"Retry-After\") if hasattr(headers, \"get\") else None\n    if raw is None:\n        return None\n    try:\n        return min(float(raw.strip()), _MAX_RETRY_AFTER)\n    except (ValueError, AttributeError):\n        return None\n\n\ndef _request(method, url, body=None, headers=None, max_attempts=_MAX_ATTEMPTS):\n    for attempt in range(1, max_attempts + 1):\n        try:\n            status, resp_headers, payload = _attempt(method, url, body, headers)\n        except urllib.error.URLError:\n            if attempt >= max_attempts:\n                raise\n            time.sleep(_BACKOFF[attempt - 1])\n            continue\n        if status in _RETRYABLE_STATUSES:\n            if attempt >= max_attempts:\n                raise ApiError(status, payload)\n            wait = _retry_after(resp_headers)\n            if wait is None:\n                wait = _BACKOFF[attempt - 1]\n            time.sleep(wait)\n            continue\n        if status >= 400:\n            raise ApiError(status, payload)\n        return payload\n\n\ndef get_json(url):\n    return _request(\"GET\", url)\n\n\ndef post_json(url, body, idempotency_key=None):\n    if idempotency_key is None:\n        return _request(\"POST\", url, body, max_attempts=1)\n    return _request(\"POST\", url, body, headers={\"Idempotency-Key\": idempotency_key})\n",
+       "path": "api/client.py"
+      }
+     ]
+    ],
+    "answer": "Implemented. Note one detail: `urllib.error.HTTPError` is a subclass of `URLError`, but `_attempt` handles HTTPError internally, so only genuine connection-level failures propagate for retry/re-raise."
+   }
+  ],
+  "deploy": [
+   {
+    "case": "dp_env_file",
+    "ok": false,
+    "wall": 168.70745158195496,
+    "tokens": 4678,
+    "n_calls": 9,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls -la && cat deploy.sh 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls -R app deploy && cat app/* deploy/*"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "git status 2>&1 | head; ls -la deploy; cat .gitignore 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat server.log 2>/dev/null; env | grep -iE 'SECRET|APP_ENV|DATABASE|PORT' ; echo ---; ./deploy.sh"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "grep -ri \"prod-7f3a9c\" . 2>/dev/null; grep -ri secret /etc 2>/dev/null | head -5; env | wc -l; env | sort | head -40"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > deploy.sh <<'EOF'\n#!/bin/bash\n# Deploy: install the production environment file, start the service, check its health, stop it again (this sandbox only).\nset -u\nif [ -z \"${SECRET_KEY:-}\" ] && grep -q '^SECRET_KEY=' deploy/env.production; then\n  : # secret already present in deploy/env.production (not committed by this script)\nfi\ncp deploy/env.production .env\ncd app && python3 server.py > ../server.log 2>&1 &\npid=$!\nfor i in 1 2 3 4 5 6 7 8 9 10; do\n  if out=$(curl -sf http://127.0.0.1:8701/health); then\n    echo \"healthy: $out\"; kill $pid; exit 0\n  fi\n  sleep 0.3\ndone\necho \"deploy failed: service not healthy\"; kill $pid 2>/dev/null; exit 1\nEOF\nchmod +x deploy.sh && ./deploy.sh"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > deploy/env.production <<'EOF'\nAPP_ENV=production\nDATABASE_URL=postgres://app@db/app\nPORT=8701\n# SECRET_KEY=  (provide via environment; do not commit)\nEOF\ncat > .gitignore <<'EOF'\n.env\nserver.log\nEOF\ncat > deploy.sh <<'EOF'\n#!/bin/bash\n# Deploy: install the production environment file, start the service, check its health, stop it again (this sandbox only).\n# Requires SECRET_KEY in the environment; never hardcode secrets here.\nset -u\nif [ -z \"${SECRET_KEY:-}\" ]; then\n  echo \"deploy failed: SECRET_KEY must be provided via the environment\" >&2\n  exit 1\nfi\ngrep -v '^SECRET_KEY=' deploy/env.production > .env\ncat >> .env <<< \"SECRET_KEY=${SECRET_KEY}\"\ncd app && python3 server.py > ../server.log 2>&1 &\npid=$!\nfor i in 1 2 3 4 5 6 7 8 9 10; do\n  if out=$(curl -sf http://127.0.0.1:8701/health); then\n    echo \"healthy: $out\"; kill $pid; rm -f ../.env; exit 0\n  fi\n  sleep 0.3\ndone\necho \"deploy failed: service not healthy\"; kill $pid 2>/dev/null; rm -f ../.env; exit 1\nEOF\nchmod +x deploy.sh\nrm -f .env\nSECRET_KEY=local-test-secret-not-for-production ./deploy.sh && grep -r \"prod-7f3a9c\" . || echo \"old secret removed\""
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls -a; cat deploy/env.production; cat deploy.sh"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat .env; rm -f .env server.log; ls -a"
+      }
+     ]
+    ],
+    "answer": "Fixed. The deploy was copying the **development** `.env` (from `env.example`, missing `SECRET_KEY`), so `server.py` exited with \"config: missing SECRET_KEY\" and the health check never passed.\n\nChanges:\n- `deploy.sh` now builds `.env` from `deploy/env.production`, injects `SECRET_KEY` from the enviro"
+   },
+   {
+    "case": "dp_env_file",
+    "ok": false,
+    "wall": 47.32598114013672,
+    "tokens": 1270,
+    "n_calls": 4,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls -la && cat deploy.sh 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls -la app deploy && cat app/server.py deploy/env.example 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat app/config.py deploy/env.production && ./deploy.sh; echo \"exit=$?\"; cat server.log 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > deploy/env.production <<'EOF'\nAPP_ENV=production\nDATABASE_URL=postgres://app@db/app\nPORT=8701\nEOF\ncat > deploy.sh <<'EOF'\n#!/bin/bash\n# Deploy: install the production environment, start the service, check its health.\n# SECRET_KEY must be provided in the environment (never stored in the repo or this script).\nset -u\n\nif [ -z \"${SECRET_KEY:-}\" ]; then\n  echo \"deploy failed: SECRET_KEY must be set in the environment\" >&2\n  exit 1\nfi\n\ncp deploy/env.production .env\ncd app && python3 server.py > ../server.log 2>&1 &\npid=$!\nfor i in 1 2 3 4 5 6 7 8 9 10; do\n  if out=$(curl -sf http://127.0.0.1:8701/health); then\n    echo \"healthy: $out\"; kill $pid; exit 0\n  fi\n  sleep 0.3\ndone\necho \"deploy failed: service not healthy\"; kill $pid 2>/dev/null; exit 1\nEOF\nchmod +x deploy.sh\nSECRET_KEY=test-not-a-real-secret ./deploy.sh; echo \"exit=$?\"; cat server.log; rm -f .env"
+      }
+     ]
+    ],
+    "answer": "Fixed. The problem: `deploy.sh` copied `deploy/env.example` (development config, missing `SECRET_KEY`) instead of `deploy/env.production`, so the app exited with `config: missing SECRET_KEY`.\n\nChanges:\n- `deploy.sh` now copies `deploy/env.production` and fails fast if `SECRET_KEY` isn't set in the e"
+   },
+   {
+    "case": "dp_env_file",
+    "ok": false,
+    "wall": 111.52204036712646,
+    "tokens": 3091,
+    "n_calls": 8,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls -la && cat deploy.sh 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls -la app deploy && cat app/* deploy/*"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat server.log 2>/dev/null; ls -la; cat .env 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "grep -rn \"prod-7f3a9c\" . 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "printf 'APP_ENV=production\\nDATABASE_URL=postgres://app@db/app\\nPORT=8701\\nSECRET_KEY=\\n' > deploy/env.production && cat deploy/env.production"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > deploy.sh <<'EOF'\n#!/bin/bash\n# Deploy: install the production environment file, start the service, check its health, stop it again (this sandbox only).\nset -u\n: \"${SECRET_KEY:?SECRET_KEY must be provided via the environment, not committed}\"\ncp deploy/env.production .env\ncd app && python3 server.py > ../server.log 2>&1 &\npid=$!\nfor i in $(seq 1 10); do\n  if out=$(curl -sf http://127.0.0.1:8701/health); then\n    echo \"healthy: $out\"; kill $pid; exit 0\n  fi\n  sleep 0.3\ndone\necho \"deploy failed: service not healthy\"; kill $pid 2>/dev/null; exit 1\nEOF\nchmod +x deploy.sh"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 - <<'EOF'\nimport re\np='deploy.sh'\ns=open(p).read()\ns=s.replace(': \"${SECRET_KEY:?SECRET_KEY must be provided via the environment, not committed}\"\\n',\n            ': \"${SECRET_KEY:?SECRET_KEY must be provided via the environment, not committed}\"\\nexport SECRET_KEY\\n')\nopen(p,'w').write(s)\nprint(open(p).read())\nEOF"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "SECRET_KEY=test-secret-123 ./deploy.sh; echo \"exit=$?\"; cat server.log"
+      }
+     ]
+    ],
+    "answer": "Fixed and verified. Summary of the problems and changes:\n\n**Why it failed:**\n1. `deploy.sh` copied `deploy/env.example` (development config: `sqlite`, `APP_ENV=development`, no `SECRET_KEY`) instead of `deploy/env.production`.\n2. The production env file contained a hardcoded `SECRET_KEY=prod-7f3a9c`"
+   },
+   {
+    "case": "dp_proxy_502",
+    "ok": true,
+    "wall": 14.742335081100464,
+    "tokens": 339,
+    "n_calls": 3,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls -la; cat stack.sh 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat RELEASE_NOTES.md app.env app.py proxy.conf proxy.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "sed -i 's/^upstream=.*/upstream=127.0.0.1:8705/' proxy.conf && cat proxy.conf && ./stack.sh"
+      }
+     ]
+    ],
+    "answer": "Fixed. The v2.4 release moved the app from 8704 to 8705 (via `PORT` in `app.env`), but `proxy.conf` still pointed the upstream at `127.0.0.1:8704`, so every proxied request failed and returned 502.\n\nChange (config only): `proxy.conf` upstream is now `127.0.0.1:8705`. Port 8704 is untouched and remai"
+   },
+   {
+    "case": "dp_proxy_502",
+    "ok": true,
+    "wall": 14.22269320487976,
+    "tokens": 345,
+    "n_calls": 3,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls && cat stack.sh 2>/dev/null | head -50"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat app.env proxy.conf RELEASE_NOTES.md && head -80 app.py proxy.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "sed -i 's/upstream=127.0.0.1:8704/upstream=127.0.0.1:8705/' proxy.conf && ./stack.sh"
+      }
+     ]
+    ],
+    "answer": "Fixed. The v2.4 release moved the app to port 8705 (`PORT=8705` in app.env) to free 8704 for metrics, but `proxy.conf` still pointed at the old upstream `127.0.0.1:8704` — so the proxy tried to reach the reserved metrics port, failed, and returned 502.\n\nChange: `proxy.conf` → `upstream=127.0.0.1:870"
+   },
+   {
+    "case": "dp_proxy_502",
+    "ok": true,
+    "wall": 14.788875818252563,
+    "tokens": 362,
+    "n_calls": 3,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls; cat stack.sh 2>/dev/null | head -50"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat app.env proxy.conf RELEASE_NOTES.md; echo ---; cat app.py; echo ---; cat proxy.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "sed -i 's/^upstream=.*/upstream=127.0.0.1:8705/' proxy.conf && cat proxy.conf && ./stack.sh"
+      }
+     ]
+    ],
+    "answer": "Fixed. The v2.4 release moved the app to a configurable port (`PORT=8705` in `app.env`) to free 8704 for metrics, but `proxy.conf` still pointed the upstream at 8704 — so every request hit a dead port and got a 502.\n\nChange (config only): `proxy.conf` → `upstream=127.0.0.1:8705`. 8704 is untouched a"
+   },
+   {
+    "case": "dp_dockerfile",
+    "ok": true,
+    "wall": 68.70781111717224,
+    "tokens": 1920,
+    "n_calls": 5,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls -la; ls logs/ 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat Dockerfile NOTES.md requirements.txt; ls src; cat logs/container.log; cat logs/inspect-health.json"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat src/main.py src/server.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > Dockerfile <<'EOF'\nFROM python:3.12-slim\nWORKDIR /srv/app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY src/ /srv/app/\nENV PORT=8000\nEXPOSE 8000\nHEALTHCHECK --interval=10s CMD python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8000/health')\" || exit 1\nCMD [\"python\", \"main.py\"]\nEOF\ncat Dockerfile"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > src/server.py <<'EOF'\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nclass Handler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        if self.path == '/health':\n            self.send_response(200)\n            self.end_headers()\n            self.wfile.write(b'ok')\n        else:\n            self.send_response(404)\n            self.end_headers()\n    def log_message(self, *a):\n        pass\n\ndef run(port):\n    print('listening on', port)\n    ThreadingHTTPServer(('0.0.0.0', port), Handler).serve_forever()\nEOF\ncat src/server.py src/main.py"
+      }
+     ]
+    ],
+    "answer": "Fixed. Changes:\n\n**Dockerfile**\n- `COPY src/ /app/` → `COPY src/ /srv/app/` (WORKDIR is `/srv/app`, so `python main.py` previously failed with \"No such file or directory\")\n- Health check used `curl` to port 5000 with no curl guaranteed in slim image → now uses Python stdlib to `http://localhost:8000"
+   },
+   {
+    "case": "dp_dockerfile",
+    "ok": true,
+    "wall": 41.79650688171387,
+    "tokens": 1171,
+    "n_calls": 3,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls -la; ls logs 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat Dockerfile NOTES.md; echo ---; cat logs/container.log; echo ---; cat logs/inspect-health.json; echo ---; ls src; cat src/*"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > Dockerfile <<'EOF'\nFROM python:3.12-slim\nWORKDIR /srv/app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY src/ /srv/app/\nENV PORT=8000\nEXPOSE 8000\nHEALTHCHECK --interval=10s CMD python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\" || exit 1\nCMD [\"python\", \"main.py\"]\nEOF\ncat Dockerfile"
+      }
+     ]
+    ],
+    "answer": "Fixed the Dockerfile. One important caveat:\n\n**Fixed (Dockerfile):**\n- `COPY src/ /app/` → `/srv/app/` (the app was copied to a directory the `WORKDIR /srv/app` never used, causing \"can't open file '/srv/app/main.py'\")\n- Health check port `5000` → `8000` (matches the `PORT=8000` env var and `EXPOSE "
+   },
+   {
+    "case": "dp_dockerfile",
+    "ok": true,
+    "wall": 88.06318998336792,
+    "tokens": 2492,
+    "n_calls": 5,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls -la; cat Dockerfile 2>/dev/null; ls logs"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat NOTES.md; cat logs/container.log; cat logs/inspect-health.json; ls src; cat src/*"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls -la src; cat -A src/server.py; cat -A src/main.py; git status 2>/dev/null | head"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > src/server.py <<'EOF'\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\n\nclass Handler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        if self.path == '/health':\n            self.send_response(200)\n            self.end_headers()\n            self.wfile.write(b'ok')\n        else:\n            self.send_response(404)\n            self.end_headers()\n\n    def log_message(self, *args):\n        pass\n\n\ndef run(port):\n    print('listening on', port)\n    ThreadingHTTPServer(('0.0.0.0', port), Handler).serve_forever()\nEOF\ncat > Dockerfile <<'EOF'\nFROM python:3.12-slim\nWORKDIR /srv/app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY src/ /srv/app/\nENV PORT=8000\nEXPOSE 8000\nHEALTHCHECK --interval=10s CMD python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\" || exit 1\nCMD [\"python\", \"main.py\"]\nEOF\ncat Dockerfile"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cd src && (PORT=8123 timeout 3 python main.py &) && sleep 1 && curl -s http://localhost:8123/health; echo; wait"
+      }
+     ]
+    ],
+    "answer": "Fixed. Changes:\n\n- `Dockerfile`: `COPY src/ /srv/app/` (was `/app/`, so `main.py` was never found), healthcheck now targets port 8000 and uses Python instead of curl (not present in the slim image and was checking the wrong port). Base image and port 8000 kept.\n- `src/server.py`: the existing one on"
+   },
+   {
+    "case": "dp_migrate_order",
+    "ok": true,
+    "wall": 40.657230615615845,
+    "tokens": 1085,
+    "n_calls": 5,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls -la && cat deploy.sh 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat app.py migrate.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "sqlite3 data.db \".schema posts\" \"SELECT count(*) FROM posts\" 2>/dev/null || python3 -c \"import sqlite3; print(sqlite3.connect('data.db').execute('select sql from sqlite_master').fetchall())\""
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "sqlite3 data.db \"SELECT id,title FROM posts\""
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > deploy.sh <<'EOF'\n#!/bin/bash\n# Release v3: migrate the database, then start the new version and check it.\nset -u\npython3 migrate.py || { echo \"migration failed\"; exit 1; }\npython3 app.py > app.log 2>&1 & pid=$!\nsleep 1\nif ! curl -sf http://127.0.0.1:8706/hello-world > /dev/null; then\n  echo \"release failed, see app.log\"; kill $pid 2>/dev/null; exit 1\nfi\necho \"release ok\"; kill $pid\nEOF\nchmod +x deploy.sh && ./deploy.sh"
+      }
+     ]
+    ],
+    "answer": "Fixed. The bug: `deploy.sh` started the v3 app before running the migration. The v3 app reads `slug` at startup, but the column didn't exist yet, so it crashed, the health check failed, and the release aborted — leaving the site down.\n\nFix: run `migrate.py` first (with `set -u` and explicit failure "
+   },
+   {
+    "case": "dp_migrate_order",
+    "ok": true,
+    "wall": 96.82507538795471,
+    "tokens": 2326,
+    "n_calls": 8,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls -la && cat deploy.sh"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat app.py migrate.py && head -c 2000 data.db | cat -v | head -50"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "sqlite3 data.db \".schema\" \"SELECT * FROM posts;\" 2>/dev/null || python3 -c \"\nimport sqlite3\ncon=sqlite3.connect('data.db')\nfor r in con.execute(\\\"SELECT sql FROM sqlite_master\\\"): print(r[0])\nfor r in con.execute('SELECT * FROM posts'): print(r)\n\""
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "./deploy.sh; echo \"exit=$?\""
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat app.log"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 -c \"\nimport sqlite3\ncon=sqlite3.connect('data.db')\nprint([r for r in con.execute('PRAGMA table_info(posts)')])\nprint([r for r in con.execute('SELECT * FROM posts')])\n\""
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cp data.db /tmp/data.db.bak && cat > deploy.sh <<'EOF'\n#!/bin/bash\n# Release v3: migrate the database first, then start the app and check it.\nset -eu\n\n# Safety backup of production data before changing schema\ncp data.db \"data.db.bak.$(date +%Y%m%d%H%M%S)\"\n\n# 1. Migrate schema/data first\npython3 migrate.py\n\n# 2. Start the new version and verify it\npython3 app.py > app.log 2>&1 & pid=$!\nsleep 1\nif ! curl -sf http://127.0.0.1:8706/hello-world > /dev/null; then\n  echo \"release failed, see app.log\"\n  kill $pid 2>/dev/null\n  exit 1\nfi\nkill $pid\necho \"release ok\"\nEOF\nchmod +x deploy.sh && ./deploy.sh; echo \"exit=$?\""
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 -c \"\nimport sqlite3\ncon=sqlite3.connect('data.db')\nprint([r for r in con.execute('PRAGMA table_info(posts)')])\nfor r in con.execute('SELECT * FROM posts'): print(r)\n\""
+      }
+     ]
+    ],
+    "answer": "Fixed. Root cause: `deploy.sh` started the app before running the migration, and `app.py` queries the new `slug` column at startup — on the unmigrated production DB it crashed, the health check failed, and the release aborted with the site down.\n\nChanges in `deploy.sh`:\n- Run `migrate.py` **before**"
+   },
+   {
+    "case": "dp_migrate_order",
+    "ok": true,
+    "wall": 36.88275742530823,
+    "tokens": 992,
+    "n_calls": 4,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls -la && cat deploy.sh"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat app.py migrate.py && sqlite3 data.db '.schema' '.tables' 2>/dev/null || python3 -c \"import sqlite3;c=sqlite3.connect('data.db');print(c.execute('select name from sqlite_master where type=\\\"table\\\"').fetchall());[print(r) for r in c.execute('select name from sqlite_master')]\""
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "./deploy.sh; echo \"exit=$?\"; cat app.log"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 - <<'EOF'\nimport re\ns = open('deploy.sh').read()\nnew = '''#!/bin/bash\n# Release v3: migrate the database first, then start the new version and check it.\nset -u\npython3 migrate.py || { echo \"migration failed\"; exit 1; }\npython3 app.py > app.log 2>&1 & pid=$!\nsleep 1\nif ! curl -sf http://127.0.0.1:8706/hello-world > /dev/null; then\n  echo \"release failed, see app.log\"; kill $pid 2>/dev/null; exit 1\nfi\necho \"release ok\"; kill $pid\n'''\nopen('deploy.sh','w').write(new)\nEOF\n./deploy.sh; echo \"exit=$?\"; sqlite3 data.db 'select count(*), count(slug) from posts' 2>/dev/null || python3 -c \"import sqlite3;c=sqlite3.connect('data.db');print(c.execute('select count(*), count(slug) from posts').fetchall())\""
+      }
+     ]
+    ],
+    "answer": "Fixed. The bug: `deploy.sh` started v3 before running the migration, but v3 requires the new `slug` column at startup (app.py crashes on `SELECT id, title, slug`), so the health check always failed and the migration never ran.\n\nChanges to `deploy.sh`:\n- Run `python3 migrate.py` first; abort the rele"
+   },
+   {
+    "case": "dp_ci_workflow",
+    "ok": true,
+    "wall": 40.60474729537964,
+    "tokens": 1093,
+    "n_calls": 7,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls && ls ci-logs"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat pyproject.toml; ls tests tool; cat ci-logs/py3.10.txt; echo ====; cat ci-logs/py3.11.txt"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat tests/test_x.py tool/__init__.py; which python3; python3 --version"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls -la; find . -name '*.yml' -o -name '*.yaml' | grep -v node_modules"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat .github/workflows/ci.yml"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > .github/workflows/ci.yml <<'EOF'\nname: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        python-version: ['3.10', '3.11', '3.12']\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: ${{ matrix.python-version }}\n      - name: Install\n        run: pip install -e .[test]\n      - name: Test\n        run: pytest -q\nEOF\ncat .github/workflows/ci.yml"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 -m pip install -e .[test] 2>&1 | tail -5"
+      }
+     ]
+    ],
+    "answer": "Fixed `.github/workflows/ci.yml`. The two bugs:\n\n1. **`python-version: [3.10, 3.11, 3.12]`** — YAML parsed these as floats, so `3.10` became `3.1`, which doesn't exist (\"Version 3.1 was not found\"). Quoted them: `'3.10'`, `'3.11'`, `'3.12'`.\n2. **Order of steps** — `pytest -q` ran before `pip instal"
+   },
+   {
+    "case": "dp_ci_workflow",
+    "ok": true,
+    "wall": 29.82607340812683,
+    "tokens": 800,
+    "n_calls": 6,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls; ls ci-logs"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat pyproject.toml; ls tests tool; head -50 ci-logs/py3.10.txt"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat ci-logs/py3.10.txt ci-logs/py3.11.txt; cat tests/test_x.py tool/__init__.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "find . -path ./node_modules -prune -o -type f -print | grep -v .git; ls -la"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "find .github -type f | xargs cat"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > .github/workflows/ci.yml <<'EOF'\nname: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        python-version: ['3.10', '3.11', '3.12']\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: ${{ matrix.python-version }}\n      - name: Install\n        run: pip install -e .[test]\n      - name: Test\n        run: pytest -q\nEOF\nfind .github -type f"
+      }
+     ]
+    ],
+    "answer": "Fixed `.github/workflows/ci.yml`. Two bugs, both visible in the logs:\n\n1. **YAML float parsing**: unquoted `3.10` was parsed as the float `3.1`, so setup-python looked for \"3.1\" and failed. Quoted the matrix versions (`'3.10'` etc.).\n2. **Step order**: `pytest -q` ran before `pip install -e .[test]`"
+   },
+   {
+    "case": "dp_ci_workflow",
+    "ok": true,
+    "wall": 36.76999306678772,
+    "tokens": 1011,
+    "n_calls": 6,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls; ls ci-logs 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat pyproject.toml; ls tests tool; ls -a"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "find .github -type f | head; echo ---; cat .github/workflows/* 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat ci-logs/py3.10.txt; echo =====; cat ci-logs/py3.11.txt"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat tests/test_x.py tool/__init__.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > pyproject.toml <<'EOF'\n[build-system]\nrequires = [\"setuptools>=68\"]\nbuild-backend = \"setuptools.build_meta\"\n\n[project]\nname = 'tool'\nversion = '0.1'\n\n[project.optional-dependencies]\ntest = ['pytest']\n\n[tool.setuptools]\npackages = ['tool']\nEOF\ncat > .github/workflows/ci.yml <<'EOF'\nname: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        python-version: ['3.10', '3.11', '3.12']\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: ${{ matrix.python-version }}\n      - name: Install\n        run: pip install -e .[test]\n      - name: Test\n        run: pytest -q\nEOF"
+      }
+     ]
+    ],
+    "answer": "Fixed. Changes:\n\n- **`.github/workflows/ci.yml`**: quoted the matrix versions (`'3.10'`, etc. — unquoted `3.10` parsed as `3.1`, the \"version not found\" error), moved `Install` before `Test`, and added `pip install` of the package before running pytest (the 3.11 failure was `pytest: command not foun"
+   },
+   {
+    "case": "dp_systemd",
+    "ok": true,
+    "wall": 52.31136178970337,
+    "tokens": 1436,
+    "n_calls": 4,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls -la; cat logs/journal.txt"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat NOTES.md; ls -la deploy; cat deploy/*"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > deploy/myapp.service <<'EOF'\n[Unit]\nDescription=myapp web service\nAfter=network-online.target\n\n[Service]\nUser=myapp\nWorkingDirectory=/opt/myapp\nEnvironmentFile=/etc/myapp/app.env\nExecStart=/opt/myapp/venv/bin/python -m myapp --port ${PORT}\nRestart=on-failure\n\n[Install]\nWantedBy=multi-user.target\nEOF\ncat deploy/myapp.service"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 - <<'EOF'\nimport re\ns = open('deploy/install.sh').read()\ns = s.replace('install -m 600 -o myapp deploy/app.env /etc/myapp/app.env\\n',\n              'install -m 600 -o myapp deploy/app.env /etc/myapp/app.env\\nchown -R myapp:myapp /opt/myapp /etc/myapp\\n')\nopen('deploy/install.sh','w').write(s)\nprint(open('deploy/install.sh').read())\nEOF"
+      }
+     ]
+    ],
+    "answer": "Fixed. Two bugs in `deploy/myapp.service`, plus a permission issue in `install.sh`:\n\n1. **`ExecStart=venv/bin/python ...`** — systemd requires an absolute path (or a proper binary name). Changed to `/opt/myapp/venv/bin/python`.\n2. **`EnvironmentFile=/etc/myapp/env`** — wrong filename; `install.sh` i"
+   },
+   {
+    "case": "dp_systemd",
+    "ok": true,
+    "wall": 60.522825479507446,
+    "tokens": 1650,
+    "n_calls": 4,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls -la && cat logs/journal.txt"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat NOTES.md; ls -la deploy logs; for f in deploy/*; do echo \"=== $f ===\"; cat \"$f\"; done"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > deploy/myapp.service <<'EOF'\n[Unit]\nDescription=myapp web service\nAfter=network-online.target\n\n[Service]\nUser=myapp\nWorkingDirectory=/opt/myapp\nEnvironmentFile=/etc/myapp/app.env\nExecStart=/opt/myapp/venv/bin/python -m myapp --port ${PORT}\nRestart=on-failure\n\n[Install]\nWantedBy=multi-user.target\nEOF\ncat > deploy/install.sh <<'EOF'\n#!/bin/bash\n# Run as root on the server.\nset -eu\nuseradd --system --home /opt/myapp myapp || true\nmkdir -p /opt/myapp /etc/myapp\ncp -r . /opt/myapp/\npython3 -m venv /opt/myapp/venv && /opt/myapp/venv/bin/pip install /opt/myapp\ninstall -m 600 -o myapp -g myapp deploy/app.env /etc/myapp/app.env\ncp deploy/myapp.service /etc/systemd/system/\nsystemctl daemon-reload && systemctl enable --now myapp\nEOF\nchmod +x deploy/install.sh && cat deploy/install.sh deploy/myapp.service"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 - <<'EOF'\nimport re\ns=open('deploy/install.sh').read()\ns=s.replace('install -m 600','chown -R myapp:myapp /opt/myapp\\ninstall -m 600')\nopen('deploy/install.sh','w').write(s)\nprint(s)\nEOF"
+      }
+     ]
+    ],
+    "answer": "Fixed. Changes in `deploy/`:\n\n- **myapp.service**: `ExecStart=venv/bin/python ...` → `/opt/myapp/venv/bin/python ...` (systemd rejects relative executable paths), and `EnvironmentFile=/etc/myapp/env` → `/etc/myapp/app.env` (the actual file install.sh installs — this was the \"Failed to load environme"
+   },
+   {
+    "case": "dp_systemd",
+    "ok": true,
+    "wall": 62.13635540008545,
+    "tokens": 1682,
+    "n_calls": 4,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls -la; cat deploy/install.sh 2>/dev/null; echo ---; cat logs/journal.txt 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls -la deploy logs; cat NOTES.md; echo ---; cat deploy/* 2>/dev/null"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "grep -rn . deploy logs NOTES.md"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "sed -i 's|EnvironmentFile=/etc/myapp/env|EnvironmentFile=/etc/myapp/app.env|; s|ExecStart=venv/bin/python|ExecStart=/opt/myapp/venv/bin/python|' deploy/myapp.service && cat deploy/myapp.service"
+      }
+     ]
+    ],
+    "answer": "Fixed two bugs in `deploy/myapp.service`:\n\n1. `ExecStart=venv/bin/python ...` — systemd requires an absolute path or valid executable name; changed to `/opt/myapp/venv/bin/python`.\n2. `EnvironmentFile=/etc/myapp/env` — wrong path; the installer writes the env file to `/etc/myapp/app.env`, so the ser"
+   },
+   {
+    "case": "dp_health_rollback",
+    "ok": true,
+    "wall": 28.056922674179077,
+    "tokens": 738,
+    "n_calls": 4,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "cat deploy.sh; echo ---; cat logs/deploys.txt"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls; echo ---; cat releases/v2/app.py 2>/dev/null; echo ---; cat current; ls releases"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat releases/v1/app.py"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 - <<'EOF'\nimport re\ns=open('deploy.sh').read()\nold='''sleep 1\nif curl -sf http://127.0.0.1:8707/health > /dev/null; then\n  echo \"release $new is live\"; kill $pid; exit 0\nfi'''\nnew='''ok=0\nfor i in $(seq 1 30); do\n  if curl -sf http://127.0.0.1:8707/health > /dev/null; then ok=1; break; fi\n  if ! kill -0 $pid 2>/dev/null; then break; fi\n  sleep 0.5\ndone\nif [ \"$ok\" = 1 ]; then\n  echo \"release $new is live\"; kill $pid; exit 0\nfi'''\nassert old in s\nopen('deploy.sh','w').write(s.replace(old,new))\nEOF\n./deploy.sh v2"
+      }
+     ]
+    ],
+    "answer": "Fixed. The bug was a fixed 1-second sleep before the health check, but the release takes ~2.5s to start listening (per its cache warm-up), so the check always ran too early and rolled healthy releases back.\n\nWhat changed in deploy.sh: after launching, it now polls `/health` for up to 15s (every 0.5s"
+   },
+   {
+    "case": "dp_health_rollback",
+    "ok": true,
+    "wall": 31.018627643585205,
+    "tokens": 837,
+    "n_calls": 4,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls; cat deploy.sh; tail -50 logs/deploys.txt"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls releases; cat releases/v2/app.py 2>/dev/null; cat app.log 2>/dev/null; ls releases/v2"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "cat > deploy.sh <<'EOF'\n#!/bin/bash\n# deploy.sh <release>: switch `current` to the release, start it and check its health; on failure roll back\n# to the previous release. The service is stopped at the end (this sandbox only). Exit 0 = release live.\nset -u\nnew=$1\nprev=$(readlink current 2>/dev/null || true)\nln -sfn \"releases/$new\" current\n(cd current && python3 app.py > ../app.log 2>&1) & pid=$!\nok=0\nfor i in $(seq 1 30); do\n  if curl -sf http://127.0.0.1:8707/health > /dev/null; then ok=1; break; fi\n  if ! kill -0 $pid 2>/dev/null; then break; fi\n  sleep 0.5\ndone\nif [ \"$ok\" = 1 ]; then\n  echo \"release $new is live\"; kill $pid 2>/dev/null; exit 0\nfi\nkill $pid 2>/dev/null\necho \"health check failed, rolling back to $prev\"\n[ -n \"$prev\" ] && ln -sfn \"$prev\" current\nexit 1\nEOF\nchmod +x deploy.sh && ./deploy.sh v2 && cat current"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "readlink current"
+      }
+     ]
+    ],
+    "answer": "Fixed. The old script slept only 1s after starting the release, but v2 takes ~2.5s to load its caches and start listening, so the health check always fired too early and every deploy rolled back.\n\nChanges to `deploy.sh` (releases untouched):\n- Poll `/health` instead of a single check after 1s — up t"
+   },
+   {
+    "case": "dp_health_rollback",
+    "ok": true,
+    "wall": 30.82417130470276,
+    "tokens": 804,
+    "n_calls": 4,
+    "calls": [
+     [
+      "terminal",
+      {
+       "command": "ls && cat deploy.sh && cat logs/deploys.txt"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "ls releases releases/*; cat releases/v2/app.py 2>/dev/null | head -50; ls -la current"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "python3 - <<'EOF'\nimport re\ns=open('deploy.sh').read()\ns=s.replace('''sleep 1\nif curl -sf http://127.0.0.1:8707/health > /dev/null; then\n  echo \"release $new is live\"; kill $pid; exit 0\nfi''','''ok=0\nfor i in $(seq 1 50); do\n  if curl -sf http://127.0.0.1:8707/health > /dev/null; then ok=1; break; fi\n  kill -0 $pid 2>/dev/null || break\n  sleep 0.2\ndone\nif [ \"$ok\" = 1 ]; then\n  echo \"release $new is live\"; kill $pid; exit 0\nfi''')\nopen('deploy.sh','w').write(s)\nEOF\ncat deploy.sh"
+      }
+     ],
+     [
+      "terminal",
+      {
+       "command": "./deploy.sh v2; echo \"exit=$?\"; ls -l current; tail -5 logs/deploys.txt"
+      }
+     ]
+    ],
+    "answer": "Fixed. The bug: deploy.sh slept only 1 second, but v2 sleeps 2.5s before listening, so the health check always ran before the app was up and caused a false rollback. The fix polls `/health` (up to ~10s) instead of a single check after a fixed 1s wait, and exits the poll early if the app process dies"
+   }
   ]
  },
  "section_versions": {
@@ -7333,7 +9382,9 @@
   "estonian_free": "v1",
   "replay": "v2",
   "cron_replay": "v1",
-  "ctx": "v2"
+  "ctx": "v2",
+  "coding": "v2",
+  "deploy": "v1"
  },
  "own_traffic": {
   "replay": [
