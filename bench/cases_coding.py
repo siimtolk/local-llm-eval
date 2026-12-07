@@ -28,7 +28,7 @@ import textwrap
 from harness import run_tools
 from cases_v2 import Workspace, SHELL_TOOLS
 
-SECTION_VERSIONS = {"coding": "v1", "deploy": "v1"}
+SECTION_VERSIONS = {"coding": "v2", "deploy": "v1"}
 MAX_TURNS = 40
 HIDDEN_TIMEOUT = 60
 
