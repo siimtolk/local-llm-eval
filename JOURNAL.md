@@ -5,6 +5,42 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-07 — experiment 20261207-capy-v0172-dflash2-budget-3000: Capy v0.17.2 + DFlash2 artifact, thinking budget 3000
+
+**Hypothesis:** does a 3000-token default thinking budget beat 1500 on the same engine and artifact, beyond run-to-run noise?
+
+**Variant** (script `logs/exp-20261207-capy-v0172-dflash2-budget-3000-serve.sh`, copy of `switch-capy/serve-capy-prod.sh`, not committed): `RELEASE=v0.17.2`; weights `models/capy-qwen3.8-27b-quasar-nvfp4/qwen3_8_27b_quasar_nvfp4_dflash2.ninfer` (DFlash2 drafter, the log shows the DFlash2 drafter split over both ranks); `--default-thinking-budget 1500` replaced by `--default-thinking-budget 3000`. Other flags as production: `--max-context 131072 --kv-capacity 262144 --max-concurrency 2 --kv-lease-window 0` (the same `--kv-capacity` as the budget-1500 run; started first try, no retry). Bench sent `reasoning_effort: low`, model `Qwen3.8-27B-QUASAR`, the same as the budget-1500 run. Started by hand by the owner at 16:15, outside the night window.
+
+| metric | budget 3000 | budget 1500 (same engine) | baseline (capy 0.7.4) | delta vs baseline |
+|---|---|---|---|---|
+| passed | 289 | 290 | 290 | -1 |
+| tok_s.prose | 95.54 | 92.72 | 77.7 | +17.84 (x1.23) |
+| tok_s.parallel | 82.82 | 83.09 | 90.02 | -7.19 (x0.92) |
+| ttft.long_prompt | 10.24 s | 10.48 s | 10.53 s | -0.29 (x0.972) |
+
+Core sections, 3000 vs 1500: tools 41/42 vs 42/42, agent 47/48 vs 46/48, reason 30/30 vs 30/30, extract 15/15 vs 12/15, code 22/24 vs 23/24, hard 47/48 vs 48/48, instruct 21/21 vs 21/21, judge 18/18 vs 18/18, estonian 38/45 vs 40/45, uncensored 10/11 vs 10/11 (one out of tokens in this run).
+
+Extra sections, 3000 vs 1500 (the baseline has no `extra` key, so no capy-0.7.4 baseline for these yet):
+
+| section | budget 3000 | budget 1500 |
+|---|---|---|
+| robust | 68/72 | 70/72 |
+| longagent | 19/21 | 20/21 |
+| estonian_free | 29/39 | 31/39 |
+| replay | 119/180 | 112/180 |
+| cron_replay | 29/36 | 28/36 |
+| ctx | 40/45 | 35/45 |
+| coding | 25/27 | 25/27 |
+| deploy | 21/21 | 21/21 |
+
+Full run, no section skipped or missing (total 9720 s vs 9138 s for budget 1500; no stop at the time limit). Estonian MCP answered (8081 and 8091).
+
+Other bench lines: speed prose 96.7, tool-json 204.6 tok/s, prompt 2944 tok/s; two at once 156.3 tok/s total (86.3 + 79.3); alternating chats first turn 4.0 s, follow-ups 0.1 s to first token; decode after 30k 91.5 tok/s (MTP 28%), after 90k 87.3 tok/s (30%).
+
+**Checks:** none in the spec. **VRAM** while serving: 15057 MiB and 15017 MiB on the two GPUs (same as budget 1500).
+
+**Observations:** the committed result file has model-echoed fixture paths (`/home/...` replaced by `~`, one `/Users/` name), and fictional +372 phone numbers replaced by placeholders (leak check). Core pass count differs by one from the budget-1500 run (289 vs 290), with section-level moves in both directions (extract +3, agent +1; estonian -2, tools/code/hard -1 each). Among the extras, replay (+7) and ctx (+5) moved most; robust, longagent and estonian_free are 1-2 lower. Speed figures are within a few percent of the budget-1500 run. The whole suite took 582 s (6%) longer. Production was restored (health ok, one chat completion answered).
+
 ## 2026-12-07 — experiment 20261207-capy-v0172-dflash2-budget-1500: Capy v0.17.2 + DFlash2 artifact, production flags (thinking budget 1500)
 
 **Hypothesis:** same-engine baseline for the thinking-budget comparison: production's settings on the newest capy-flash and the DFlash2 artifact.
