@@ -356,6 +356,12 @@ def build():
                    extras_targets(config.path("results")))
     if data is None:
         sys.exit("no results")
+    previous = config.get("production", "previous")  # the result of the setup production ran before the current one
+    for m in data["models"]:
+        if previous and m["label"] == previous and not m["production"]:
+            m["title"] += " · previous production"
+            m["short"] += " (previous production)"
+            m["previous_production"] = True
     return data
 
 
