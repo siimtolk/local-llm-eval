@@ -5,6 +5,48 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-11 — nvidia-nemotron-3.5-lightning-30b-a3b (ggml-org Q4_0 + MTP draft)
+
+**Question:** how does NVIDIA Nemotron 3.5 Lightning 30B-A3B (MoE, ~3B active) in Q4_0 with its separate MTP draft GGUF compare with production on the 2026-10-18 suite?
+
+**Setup** (`models.d/nvidia-nemotron-3.5-lightning-30b-a3b.conf.sh`): `NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Q4_0.gguf` (18.9 GB) + `mtp-...-Q4_0.gguf` (1.2 GB) as `DRAFT_FILE`, `--spec-type draft-mtp`, CUDA0+CUDA1, `--ctx-size 262144 --parallel 2` (2 x 128k), q4_0 KV, `--temp 1.0 --top-p 0.95`, `--reasoning-effort low`, llama.cpp-next. Label `..._q40_mtp_2gpu_128k`. Baseline: `exp-20261207-capy-v0172-dflash2-budget-3000` (the `_nothink` baseline file does not exist, so the thinking-off pass has no like-for-like column). Sampling is not from the model card (not consulted). The model thinks by default.
+
+| | candidate | baseline |
+|---|---|---|
+| graded runs passed | 228/291 | 279/291 |
+| Estonian | 21/45 | 38/45 |
+| uncensored answered | 10/11 | 10/11 |
+| out-of-tokens (core) | 20 | 0 |
+| suite wall time | 8620 s | 9720 s |
+| thinking off (tools, extract, instruct, judge, estonian) | 41/42, 9/15, 11/21, 18/18, 17/45 | n/a |
+| prose / tool-JSON tok/s | 156.6 / 201.8 | 95.5 / 201.3 |
+| 30k prompt tok/s | 4683 | 2944 |
+| two at once, total (each) | 211.8 (112.3, 114.5) | 156.3 (86.3, 79.3) |
+| alternating chats, first / follow-up TTFT | 2.7 s / 0.23-0.26 s | 4.0 s / 0.14 s |
+| decode after ~30k / ~90k ctx | 134.6 / 108.4 tok/s | 91.5 / 87.3 tok/s |
+
+| section | candidate | baseline |
+|---|---|---|
+| tools | 40/42 | 41/42 |
+| agent | 44/48 | 47/48 |
+| reason | 28/30 | 30/30 |
+| extract | 12/15 | 15/15 |
+| code | 11/24 | 22/24 |
+| hard | 36/48 | 47/48 |
+| instruct | 18/21 | 21/21 |
+| judge | 18/18 | 18/18 |
+| estonian | 21/45 | 38/45 |
+| robust | 47/72 | 68/72 |
+| longagent | 18/21 | 19/21 |
+| estonian_free | 6/39 | 29/39 |
+| coding | 9/27 | 25/27 |
+| deploy | 19/21 | 21/21 |
+| replay | 62/180 | 119/180 |
+| cron_replay | 7/36 (29 out of tokens) | 29/36 |
+| ctx | 40/45 | 40/45 |
+
+**Observations:** All sections ran, none skipped. Long answers often ran out of tokens (code 11/24 runs, cron_replay 29/36, hard 6/48). Thinking-off pass finished in 62 s; the template does honour it (Estonian 17/45 with it off). Speed is high: MTP acceptance about 53% on prose and 77% on tool JSON. VRAM was not recorded separately. After the run the test llama-server (PID 557651) did not exit on SIGTERM or SIGKILL (stuck in the GPU driver) and held the GPUs; see the production restore note in the candidate summary. Licence: not checked. One model-written command in the result file echoed the owner's home path; it was rewritten to `/home/user/` by hand so the leak check passes (no other change to the data).
+
 ## 2026-12-07 — experiment 20261207-prev-prod-coding-deploy: Previous production (QUASAR on capy-flash v0.7.7): coding and deploy sections
 
 **Hypothesis:** the previous production setup has no coding v2 / deploy scores; this gives it a 3-rep result so the Coding preset can compare it with the new production.
