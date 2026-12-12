@@ -64,7 +64,8 @@ class Ctx:
 
 def sh(cmd, cwd=None, timeout=120):
     try:
-        r = subprocess.run(cmd, shell=isinstance(cmd, str), cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(cmd, shell=isinstance(cmd, str), cwd=cwd, capture_output=True, text=True,
+                           errors="replace", timeout=timeout)  # logs may hold non-UTF-8 bytes
         return r.stdout if r.returncode == 0 else (r.stdout or "")
     except (subprocess.TimeoutExpired, OSError):
         return ""

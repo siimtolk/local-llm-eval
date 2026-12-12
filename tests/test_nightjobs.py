@@ -156,5 +156,13 @@ class TestNightJobs(unittest.TestCase):
         self.assertTrue(res["notable"])  # bench.py failed -> flagged
 
 
+class ShDecodeTest(unittest.TestCase):
+    def test_non_utf8_output_is_replaced_not_raised(self):
+        import nightjobs
+        out = nightjobs.sh(["printf", "ok \\365 l\\365pp\\n"])
+        self.assertTrue(out.startswith("ok "))
+        self.assertIn("\ufffd", out)
+
+
 if __name__ == "__main__":
     unittest.main()
