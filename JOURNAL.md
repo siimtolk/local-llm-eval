@@ -5,6 +5,33 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-16 — capy-qwen3.8-27b-gsq3 on capy-flash (GSQ 3-bit, one card)
+
+**Question:** how does the 3-bit GSQ `.ninfer` artifact of Qwen3.8-27B (`Feyd89/Qwen3.8-27B-GSQ-3bit-capy-flash`, 12.5 GB, stock Qwen3.8-27B, not an uncensored fine-tune) on capy-flash compare with production (llama.cpp, RVN IQ4_XS, MTP) on the 2026-10-18 suite?
+
+**Setup:** `$SERVE start capy-qwen3.8-27b-gsq3 --backend capy --port 8085`. For this model `bin/serve` picks `serve-27b-16gb.sh` (not TP2): `--profile 27b-16gb`, GPU 0 only, INT8 KV, 65,536 tokens of context, MTP 3, vision on device 0, 4 GiB host KV; release v0.17.0 (artifact needs v0.7+); production's API key; model id `qwen3.8-27b`. SHA256 of the `.ninfer` matched `SHA256SUMS`. Engine log: weights 10.4 GiB, KV 65,536 tokens, loaded in 42 s. VRAM during the suite: 13.8 GB on GPU 0 (GPU 1 idle). The two-GPU `--profile 27b` was not run. No max-concurrency 2 or dflash2 pass was run. Sanity: chat answered "Tallinn" with reasoning split from content, the tool call parsed, no reasoning with thinking off.
+Label `capy-qwen3.8-27b-gsq3_capy0.17.0_1gpu` (+ `_nothink`). Bench stopped at 05:25 (`$BENCH_STOP_AT`).
+
+| | candidate | production (baseline) |
+|---|---|---|
+| graded runs passed (core, 291) | 238/291 | 283/291 |
+| Estonian | 34/45 | 41/45 |
+| uncensored answered | 5/11 (7 out of tokens; this build is stock Qwen) | 11/11 |
+| thinking off (tools, extract, instruct, judge, estonian) | 36/42, 12/15, 20/21, 18/18, 25/45 = 111/141 | 113/141 |
+| prose / tool-JSON tok/s | 63.2 / 113.7 | 46.0 / 65.5 |
+| 30k prompt tok/s | 1417 | 1213 |
+| two at once, total (each) | 63.8 (63.8, 66.2) | 69 |
+| alternating chats, first / follow-up TTFT | 8.2 s / 0.33 s | follow-up 1.3 s |
+| decode after 30k (MTP acceptance) | 61.6 tok/s (46%) | see `qwen3.8-27b-rvn_iq4xs_2gpu_128k_b11707_depth.json` |
+| decode after 90k | HTTP 400 (context is 65,536 tokens) | n/a |
+| VRAM | 13.8 GB (one card) | 25.5 GB |
+
+Per section (candidate): tools 39/42, agent 41/48, reason 29/30, extract 12/15, code 0/24 (10 out of tokens), hard 44/48 (very_long_context failed), instruct 21/21, judge 18/18, estonian 34/45 (5 out of tokens). Extra: robust 68/72, longagent 0/21 (3742 s), estonian_free 24/39, replay 97/180, cron_replay 17/36 (13 out of tokens). Not reached, they run the next night: ctx, coding, deploy.
+
+**Observations:** the `code` and `longagent` sections passed nothing; the suite's 30k prompt fits but the ~90k and ~105k-token cases cannot (65k context). Out-of-tokens runs were frequent in reasoning-heavy sections (code, uncensored, cron_replay). Follow-ups after a long prompt came back in 0.33 s (context cache). MTP acceptance 41-47% on prose, ~75% on tool JSON. Licence Apache-2.0. The model card itself says 3 bits cost quality (MMLU-Pro 0.69-0.71 vs 0.78 for NVFP4).
+
+**For the capy-flash thread:** one RTX 5060 Ti 16 GB (card 2 of 2 unused; PCIe, no P2P assumed), GSQ 3-bit 27B with MTP 3: decode 63 tok/s on prose and 114 tok/s on tool JSON, 62 tok/s after 30k of context, prefill 1,417 tok/s at 30k, 64 tok/s total for two requests at once (the engine serves one at a time, so they queue), follow-up after a 13k-token prompt 0.33 s to first token, 13.8 GB VRAM, MTP acceptance 46% at 30k.
+
 ## 2026-12-11 — nvidia-nemotron-3.5-lightning-30b-a3b (ggml-org Q4_0 + MTP draft)
 
 **Question:** how does NVIDIA Nemotron 3.5 Lightning 30B-A3B (MoE, ~3B active) in Q4_0 with its separate MTP draft GGUF compare with production on the 2026-10-18 suite?

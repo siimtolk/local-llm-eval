@@ -169,6 +169,7 @@ Write-ups are in [JOURNAL.md](JOURNAL.md), raw numbers in `results/`. The table 
 <!-- results-table:start -->
 | Model | Run | Date | Suite | Graded | Estonian | Uncensored | Thinking off | Prose tok/s |
 |---|---|---|---|---:|---:|---:|---:|---:|
+| capy-qwen3.8-27b-gsq3 | `capy-qwen3.8-27b-gsq3_capy0.17.0_1gpu` | 2026-12-16 | 2026-10-18 | 238/291 | 34/45 | 5/11 | 111/141 | 63.2 |
 | nvidia-nemotron-3.5-lightning-30b-a3b | `nvidia-nemotron-3.5-lightning-30b-a3b_q40_mtp_2gpu_128k` | 2026-12-11 | 2026-10-18 | 228/291 | 21/45 | 9/11 | 96/141 | 158.3 |
 | openuncensored-qwen4-35b-a3b-uncensored | `openuncensored-qwen4-35b-a3b-uncensored_iq4xs_nospec_2gpu_128k` | 2026-12-06 | 2026-10-18 | 267/291 | 38/45 | 10/11 | 122/141 | 68.0 |
 | qwen4-35b-a3b-heretic | `qwen4-35b-a3b-heretic_iq4xs_mtp_2gpu_128k` | 2026-12-06 | 2026-10-18 | 278/291 | 41/45 | 10/11 | 122/141 | 56.5 |
