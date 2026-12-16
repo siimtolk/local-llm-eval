@@ -77,6 +77,13 @@ def all_files(repo):
             for f in get_json(TREE.format(quote(repo, safe="/"))) if f.get("type") == "file"}
 
 
+def weight_oids(repo, only=None):
+    """Content hashes (LFS sha256) of a repo's weight files, or of the paths in `only`: the same hash is the same weights,
+    whatever the repo is called."""
+    return {(f.get("lfs") or {}).get("oid") for f in get_json(TREE.format(quote(repo, safe="/"))) if f.get("type") == "file"
+            and (f["path"] in only if only else f["path"].lower().endswith((".gguf", ".safetensors")))} - {None}
+
+
 def files(repo):
     return {p: s for p, s in all_files(repo).items() if p.lower().endswith(".gguf")}
 

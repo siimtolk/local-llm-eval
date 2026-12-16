@@ -33,12 +33,47 @@ def risk_label(level):
     return t(f"risk.{level}" if level in RISKS else "risk.none")
 
 
+def already_have(repos):
+    """{repo: the repo already queued, downloaded or tested (files recorded) with the same weight files} for the proposed `repos`.
+    A re-upload under another name has the same file hashes. A repo that cannot be listed is offered as usual."""
+    import fetch
+    with store(readonly=True) as data:
+        known = {r: c.get("files") for r, c in data["candidates"].items()
+                 if c["status"] not in ("failed", "skipped") and c.get("files")}  # "proposed" with files: downloaded, vote undone
+    owned = {}
+    for repo, files in known.items():
+        try:
+            for oid in fetch.weight_oids(repo, set(files)):
+                owned.setdefault(oid, repo)
+        except Exception:
+            continue
+    same = {}
+    for repo in repos:
+        try:
+            hit = next((owned[o] for o in fetch.weight_oids(repo) if o in owned and owned[o] != repo), None)
+        except Exception:
+            continue
+        if hit:
+            same[repo] = hit
+    return same
+
+
 def offer():
     """Text about the new proposals, and a poll for the ones that may be downloaded."""
     blocks, options = [], {}
+    with store(readonly=True) as data:
+        fresh = [r for r, c in data["candidates"].items() if c["status"] == "proposed" and not c.get("offered")
+                 and not (c.get("model") and (config.models_dir() / c["model"]).is_dir())]
+    same = already_have(fresh)
     with store() as data:
         for repo, c in data["candidates"].items():
             if c["status"] != "proposed" or c.get("offered"):
+                continue
+            if c.get("model") and (config.models_dir() / c["model"]).is_dir():
+                continue  # its weights are already on disk (picked earlier or fetched by hand): nothing to offer
+            if repo in same:  # the same weights are already queued, downloaded or tested: not offered again
+                c.update(status="skipped", updated=now(), reported=True, offered=now(),
+                         summary=t("report.same_weights", repo=same[repo]))
                 continue
             c["offered"] = now()
             risk = c.get("risk") or {}
