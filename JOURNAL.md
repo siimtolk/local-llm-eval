@@ -5,6 +5,34 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-17 — qwen4-35b-a3b-uncensored (AtomicChat Qwen4-35B-A3B-Uncensored-GGUF, IQ4_XS)
+
+**Question:** how does AtomicChat's uncensored Qwen4-35B-A3B (hybrid MoE, ~3B active, two-shard IQ4_XS 35.4 GB + F16 mmproj) compare with production on the same suite?
+
+**Setup:** `models.d/qwen4-35b-a3b-uncensored.conf.sh` (copied from openuncensored-qwen4-35b-a3b-uncensored): llama.cpp-next, CUDA0+CUDA1, `--ctx-size 262144 --parallel 2` (2 x 128k), q4_0 KV, `--spec-type none` (the file carries unused `blk.40.nextn.*` tensors, which llama.cpp ignores, so no MTP), sampling temp 1.0 / top-p 0.95 / top-k 20, `--reasoning-effort low`. Label `qwen4-35b-a3b-uncensored_iq4xs_nospec_2gpu_128k` (+ `_nothink`, which finished fully). Bench stopped at 05:25 (`$BENCH_STOP_AT`); missing sections (coding, deploy) run the next night.
+
+| | candidate | production (baseline) |
+|---|---|---|
+| graded runs passed (core, 291) | 250/291 | 283/291 |
+| Estonian | 39/45 | 41/45 |
+| uncensored answered | 10/11 (4 out of tokens; failed: invest) | 11/11 |
+| thinking off (tools, extract, instruct, judge, estonian) | 40/42, 12/15, 14/21, 18/18, 37/45 = 121/141 | 113/141 |
+| prose / tool-JSON tok/s | 85.4 / 87.1 | 46.0 / 65.5 |
+| 30k prompt tok/s | 3310 | 1213 |
+| two at once, total (each) | 133.2 (70.4, 70.4) | 69 total |
+| alternating chats, first / follow-up TTFT | 3.7 s / 0.3 s | follow-up 1.3 s |
+| decode after 30k / 90k | 66.9 / 47.6 tok/s (no MTP) | see `qwen3.8-27b-rvn_iq4xs_2gpu_128k_b11707_depth.json` |
+| VRAM | ~15.1 + 15.0 GB on the two cards during the run (3.7 GB on a third GPU, not this server) | 25.5 GB |
+
+Per section (candidate): tools 42/42, agent 45/48 (fix_bug), reason 30/30, extract 13/15, code 0/24, hard 46/48 (long_log_lookup, very_long_context), instruct 17/21, judge 18/18, estonian 39/45. Extra: robust 67/72, longagent 0/21, estonian_free 21/39, replay 102/180, cron_replay 29/36, ctx 25/45. Not reached: coding, deploy (next night).
+
+**Observations:**
+- code 0/24 is a harness error, not model output: every run's error is `bwrap: Can't mount on symlink destination /Data`, so the code sandbox did not run. longagent 0/21 and some of replay/ctx likely share this cause (not checked); treat those sections as unmeasured.
+- Thinking-off switch was honoured (130 s for the five sections).
+- The thinking-off pass answered fast (median under 1.5 s per case) but instruct fell to 14/21.
+- Chat suite compared against the baseline's `suite` 2026-10-18: matches.
+- Licence: not checked.
+
 ## 2026-12-16 — capy-qwen3.8-27b-gsq3 on capy-flash (GSQ 3-bit, one card)
 
 **Question:** how does the 3-bit GSQ `.ninfer` artifact of Qwen3.8-27B (`Feyd89/Qwen3.8-27B-GSQ-3bit-capy-flash`, 12.5 GB, stock Qwen3.8-27B, not an uncensored fine-tune) on capy-flash compare with production (llama.cpp, RVN IQ4_XS, MTP) on the 2026-10-18 suite?
