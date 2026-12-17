@@ -26,7 +26,17 @@ Label `capy-qwen3.8-27b-gsq3_capy0.17.0_1gpu` (+ `_nothink`). Bench stopped at 0
 | decode after 90k | HTTP 400 (context is 65,536 tokens) | n/a |
 | VRAM | 13.8 GB (one card) | 25.5 GB |
 
-Per section (candidate): tools 39/42, agent 41/48, reason 29/30, extract 12/15, code 0/24 (10 out of tokens), hard 44/48 (very_long_context failed), instruct 21/21, judge 18/18, estonian 34/45 (5 out of tokens). Extra: robust 68/72, longagent 0/21 (3742 s), estonian_free 24/39, replay 97/180, cron_replay 17/36 (13 out of tokens). Not reached, they run the next night: ctx, coding, deploy.
+Per section (candidate): tools 39/42, agent 41/48, reason 29/30, extract 12/15, code 0/24 (10 out of tokens), hard 44/48 (very_long_context failed), instruct 21/21, judge 18/18, estonian 34/45 (5 out of tokens). Extra: robust 68/72, longagent 0/21 (3742 s), estonian_free 24/39, replay 97/180, cron_replay 17/36 (13 out of tokens). Not reached in the first run: ctx, coding, deploy (resumed below).
+
+**Resumed 2026-12-17:** same setup (`serve-27b-16gb.sh`, capy-flash v0.17.0, port 8085, one card; the model's own `secrets/` folder does not exist, the production key file was passed). ctx continued from 99 checkpointed requests. Nothing is missing now (`resume.py missing`).
+
+| extra section | candidate | production (`exp-20261207-capy-v0172-dflash2-budget-3000`) | candidate failed cases |
+|---|---|---|---|
+| ctx | 33/45 | 40/45 | ctx_ask_first, ctx_cron_weekdays, ctx_fix_bug, ctx_remembered_pref, ctx_three_tools, ctx_typos |
+| coding | 0/27 | 25/27 | cd_csv_spec, cd_migration, cd_node, cd_pagination, cd_race, cd_refactor, cd_retry_client, cd_slow, cd_timezone (all 9 cases x 3 runs) |
+| deploy | 1/21 | 21/21 | all cases but one: dp_ci_workflow, dp_dockerfile, dp_env_file, dp_health_rollback, dp_migrate_order, dp_proxy_502, dp_systemd |
+
+Wall time: ctx 1706 s, coding 3850 s, deploy 3684 s (median 130 s and 154 s per case).
 
 **Observations:** the `code` and `longagent` sections passed nothing; the suite's 30k prompt fits but the ~90k and ~105k-token cases cannot (65k context). Out-of-tokens runs were frequent in reasoning-heavy sections (code, uncensored, cron_replay). Follow-ups after a long prompt came back in 0.33 s (context cache). MTP acceptance 41-47% on prose, ~75% on tool JSON. Licence Apache-2.0. The model card itself says 3 bits cost quality (MMLU-Pro 0.69-0.71 vs 0.78 for NVFP4).
 
