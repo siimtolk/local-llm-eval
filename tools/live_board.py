@@ -85,8 +85,8 @@ def speed(res):
         "prompt_30k": med(sp.get("long_prompt", []), "prompt_tok_s"),
         "parallel": round(agg, 1) if agg else None,
         "followup_ttft": round(statistics.mean(follow), 2) if follow else None,
-        "decode_30k": round(deep["30k"]["tok_s"], 1) if deep.get("30k") else None,
-        "decode_90k": round(deep["90k"]["tok_s"], 1) if deep.get("90k") else None,
+        "decode_30k": round(deep["30k"]["tok_s"], 1) if (deep.get("30k") or {}).get("tok_s") else None,
+        "decode_90k": round(deep["90k"]["tok_s"], 1) if (deep.get("90k") or {}).get("tok_s") else None,
     }
 
 
