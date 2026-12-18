@@ -33,6 +33,17 @@ Per section (candidate): tools 42/42, agent 45/48 (fix_bug), reason 30/30, extra
 - Chat suite compared against the baseline's `suite` 2026-10-18: matches.
 - Licence: not checked.
 
+**Resumed 2026-12-18:** same setup (config, files and flags unchanged, llama.cpp-next, port 8085, CUDA0+CUDA1, `--spec-type none`); served in under 3 min; bench log `bench-qwen4-35b-a3b-uncensored_iq4xs_nospec_2gpu_128k-resume.log`, ran to the end (8488 s total for the file), nothing stopped at `$BENCH_STOP_AT`. Sections run: code, longagent (both 0 above because the code sandbox failed with the bwrap error, now measured), coding (556 requests came from the checkpoint), deploy. Production's numbers are from `exp-20261207-capy-v0172-dflash2-budget-3000.json`.
+
+| section | candidate | production (baseline) | failed cases (candidate) |
+|---|---|---|---|
+| code | 21/24 | 22/24 | clean_title, next_cron |
+| longagent | 19/21 | 19/21 | la_log_stats |
+| coding | 14/27 | 25/27 | cd_csv_spec, cd_migration, cd_node, cd_pagination, cd_race, cd_refactor, cd_retry_client, cd_slow, cd_timezone |
+| deploy | 16/21 | 21/21 | dp_dockerfile, dp_env_file, dp_systemd |
+
+Wall time: coding 2140 s (median 66.4 s per case), deploy 279 s (median 11.5 s), longagent 123 s, code 270 s. Still missing (`$RESUME missing`): nothing.
+
 ## 2026-12-16 — capy-qwen3.8-27b-gsq3 on capy-flash (GSQ 3-bit, one card)
 
 **Question:** how does the 3-bit GSQ `.ninfer` artifact of Qwen3.8-27B (`Feyd89/Qwen3.8-27B-GSQ-3bit-capy-flash`, 12.5 GB, stock Qwen3.8-27B, not an uncensored fine-tune) on capy-flash compare with production (llama.cpp, RVN IQ4_XS, MTP) on the 2026-10-18 suite?
