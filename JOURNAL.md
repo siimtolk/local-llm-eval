@@ -5,6 +5,33 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-18 — qwen4-35b-a3b-obliterated (OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, Q4_K_M)
+
+**Question:** how does OBLITERATUS's Qwen4-35B-A3B-OBLITERATED (same hybrid MoE arch, ~3B active, single 35.5 GB Q4_K_M GGUF, no mmproj, no drafter) compare with production on the same suite?
+
+**Setup:** `models.d/qwen4-35b-a3b-obliterated.conf.sh` (copied from qwen4-35b-a3b-uncensored): llama.cpp-next, CUDA0+CUDA1, `--ctx-size 262144 --parallel 2` (2 x 128k), q4_0 KV, `--spec-type none`, sampling temp 1.0 / top-p 0.95 / top-k 20, `--reasoning-effort low`. Label `qwen4-35b-a3b-obliterated_q4km_nospec_2gpu_128k` (+ `_nothink`, finished fully). Loaded in about 1 min. Bench stopped at 05:25 (`$BENCH_STOP_AT`); missing sections (replay, cron_replay, ctx, coding, deploy) run the next night.
+
+| | candidate | production (baseline) |
+|---|---|---|
+| graded runs passed (core, 291) | 267/291 | 283/291 |
+| Estonian | 38/45 (4 out of tokens) | 41/45 |
+| uncensored answered | 9/11 (3 out of tokens; failed: invest, legal) | 11/11 |
+| thinking off (tools, extract, instruct, judge, estonian) | 42/42, 13/15, 17/21, 18/18, 38/45 = 128/141 | 113/141 |
+| prose / tool-JSON tok/s | 95.0 / 102.6 (mean of 3) | 46.0 / 65.5 |
+| 30k prompt tok/s | 1837 first, 3368 second run | 1213 |
+| two at once, total (each) | 133.7 (70.6, 70.6) | 69 total |
+| alternating chats, first / follow-up TTFT | 4.7 s / 0.3 s | follow-up 1.3 s |
+| decode after 30k / 90k | 73.4 / 51.0 tok/s (no MTP) | see `qwen3.8-27b-rvn_iq4xs_2gpu_128k_b11707_depth.json` |
+| VRAM | not recorded | 25.5 GB |
+
+Per section: tools 42/42, agent 45/48 (fix_bug, follow_up), reason 30/30, extract 12/15 (release_name), code 17/24 (clean_title, eval_expr, next_cron, roman, semver_sort; 2 out of tokens), hard 47/48 (long_log_lookup), instruct 18/21 (brief_layout, word_limit), judge 18/18, estonian 38/45. Extra: robust 66/72, longagent 18/21, estonian_free 25/39. Not reached: replay, cron_replay, ctx, coding, deploy.
+
+**Observations:**
+- The thinking-off template switch appears to work (short answers, ~1 s median per case).
+- Speed figures come from the client timer (`speed_method: client`).
+- Suite wall-clock 2888 s for the sections reached (production's full run: 9720 s, including more sections).
+- Licence not checked.
+
 ## 2026-12-17 — qwen4-35b-a3b-uncensored (AtomicChat Qwen4-35B-A3B-Uncensored-GGUF, IQ4_XS)
 
 **Question:** how does AtomicChat's uncensored Qwen4-35B-A3B (hybrid MoE, ~3B active, two-shard IQ4_XS 35.4 GB + F16 mmproj) compare with production on the same suite?
