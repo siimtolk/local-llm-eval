@@ -79,6 +79,17 @@ Wall time: ctx 1706 s, coding 3850 s, deploy 3684 s (median 130 s and 154 s per 
 
 **Observations:** the `code` and `longagent` sections passed nothing; the suite's 30k prompt fits but the ~90k and ~105k-token cases cannot (65k context). Out-of-tokens runs were frequent in reasoning-heavy sections (code, uncensored, cron_replay). Follow-ups after a long prompt came back in 0.33 s (context cache). MTP acceptance 41-47% on prose, ~75% on tool JSON. Licence Apache-2.0. The model card itself says 3 bits cost quality (MMLU-Pro 0.69-0.71 vs 0.78 for NVFP4).
 
+**Resumed 2026-12-18 (second resume, after a grader change):** same setup (`bin/serve start capy-qwen3.8-27b-gsq3 --backend capy --port 8085`, `serve-27b-16gb.sh`, capy-flash v0.17.0, one card, model id `qwen3.8-27b`; production key file passed, the model has no `secrets/` folder). Reran code, longagent, coding, deploy with `--reps 3`; the earlier rows for these sections are replaced. Bench ran to the end (30427 s total for the file), not stopped at `$BENCH_STOP_AT`. Production's numbers are from `exp-20261207-capy-v0172-dflash2-budget-3000.json`.
+
+| section | candidate | production (baseline) | candidate failed cases |
+|---|---|---|---|
+| code | 11/24 (11 out of tokens) | 22/24 | clean_title, eval_expr, next_cron, parse_duration, semver_sort |
+| longagent | 19/21 | 19/21 | la_log_stats |
+| coding | 9/27 | 25/27 | cd_csv_spec, cd_migration, cd_pagination, cd_race, cd_refactor, cd_retry_client, cd_timezone |
+| deploy | 16/21 | 21/21 | dp_dockerfile, dp_systemd |
+
+Wall time: code 1282 s (median 83.4 s per case), longagent 289 s (11.8 s), coding 3208 s (92.4 s), deploy 1735 s (63.7 s). Still missing (`$RESUME missing`): nothing.
+
 **For the capy-flash thread:** one RTX 5060 Ti 16 GB (card 2 of 2 unused; PCIe, no P2P assumed), GSQ 3-bit 27B with MTP 3: decode 63 tok/s on prose and 114 tok/s on tool JSON, 62 tok/s after 30k of context, prefill 1,417 tok/s at 30k, 64 tok/s total for two requests at once (the engine serves one at a time, so they queue), follow-up after a 13k-token prompt 0.33 s to first token, 13.8 GB VRAM, MTP acceptance 46% at 30k.
 
 ## 2026-12-11 — nvidia-nemotron-3.5-lightning-30b-a3b (ggml-org Q4_0 + MTP draft)
