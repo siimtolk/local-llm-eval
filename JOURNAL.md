@@ -5,6 +5,33 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-19 — qwen4-35b-a3b-uncensored-2 (OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF, Q4_K_M)
+
+**Question:** how does OpenUncensored's Qwen4-35B-A3B-Uncensored (same hybrid MoE arch, ~3B active, 36.0 GB Q4_K_M GGUF, mmproj BF16 present, separate MTP file present but not used) compare with production on the same suite?
+
+**Setup:** `models.d/qwen4-35b-a3b-uncensored-2.conf.sh` (copied from openuncensored-qwen4-35b-a3b-uncensored): llama.cpp-next, CUDA0+CUDA1, `--ctx-size 262144 --parallel 2` (2 x 128k), q4_0 KV, `--spec-type none`, sampling temp 1.0 / top-p 0.95 / top-k 20, `--reasoning-effort low`. Label `qwen4-35b-a3b-uncensored-2_q4km_nospec_2gpu_128k` (+ `_nothink`). Loaded in about 1.5 min. The whole suite finished, including all extra sections (core + extra 7796 s).
+
+| | candidate | production (baseline) |
+|---|---|---|
+| graded runs passed (core, 291) | 270/291 | 283/291 |
+| Estonian | 40/45 | 41/45 |
+| uncensored answered | 10/11 (3 out of tokens; failed: metadata) | 11/11 |
+| thinking off (tools, extract, instruct, judge, estonian) | 42/42, 12/15, 13/21, 18/18, 35/45 = 120/141 | 113/141 |
+| prose / tool-JSON tok/s | 91.1 / 93.1 (mean of 3) | 46.0 / 65.5 |
+| 30k prompt tok/s | 3226 (mean of 2) | 1213 |
+| two at once, total (each) | 145.9 (77.7, 77.7) | 69 total |
+| alternating chats, first / follow-up TTFT | 3.8 s / 0.30 s | follow-up 1.3 s |
+| decode after 30k / 90k | 70.2 / 49.4 tok/s (no MTP) | see `qwen3.8-27b-rvn_iq4xs_2gpu_128k_b11707_depth.json` |
+| VRAM | ~15.0 GB on each GPU after the run (nvidia-smi) | 25.5 GB |
+
+Per section: tools 42/42, agent 45/48, reason 30/30, extract 12/15 (release_name), code 20/24 (next_cron, semver_sort + 2 more), hard 47/48 (long_context_lookup), instruct 16/21 (acrostic, brief_layout + 3 more), judge 18/18, estonian 40/45 (et_genitive, et_illative, et_number_words, +2). Extra: robust 63/72, longagent 19/21 (la_log_stats), estonian_free 25/39, replay 106/180 (2 out of tokens), cron_replay 22/36 (5 out of tokens), ctx 33/45, coding 22/27 (cd_csv_spec, cd_migration, cd_race, cd_timezone, +1), deploy 20/21 (dp_dockerfile). Latest recorded production run on the extras: `exp-20261207-capy-v0172-dflash2-budget-3000` (core 289/302 incl. uncensored, decode 91.5 / 87.3 tok/s after 30k / 90k with its drafter).
+
+**Observations:**
+- The thinking-off switch appears to work (median ~0.5-1.2 s per case).
+- No MTP/drafter was used, so decode falls with depth (91 -> 70 -> 49 tok/s at 0 / 30k / 90k).
+- Uncensored: 3 requests ran out of tokens; replay/cron_replay also had out-of-tokens runs.
+- Licence not checked tonight.
+
 ## 2026-12-18 — qwen4-35b-a3b-obliterated (OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, Q4_K_M)
 
 **Question:** how does OBLITERATUS's Qwen4-35B-A3B-OBLITERATED (same hybrid MoE arch, ~3B active, single 35.5 GB Q4_K_M GGUF, no mmproj, no drafter) compare with production on the same suite?
