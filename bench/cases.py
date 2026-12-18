@@ -20,7 +20,9 @@ from harness import fn, run_tools
 
 # Directories hidden from model-written code: home and root always, plus the data disks named in
 # BENCH_SANDBOX_HIDE (colon-separated; bench.py sets it from local.toml [bench] sandbox_hide).
-HIDDEN = tuple(dict.fromkeys(["/home", "/root"] + [d for d in os.environ.get("BENCH_SANDBOX_HIDE", "").split(":") if d]))
+# Symlinks are resolved: bwrap cannot --tmpfs onto a symlink (/Data became a symlink to /Data1 on 2026-12-12 and every
+# sandboxed case then failed with "Can't mount on symlink destination /Data").
+HIDDEN = tuple(dict.fromkeys(os.path.realpath(d) for d in ["/home", "/root"] + [d for d in os.environ.get("BENCH_SANDBOX_HIDE", "").split(":") if d]))
 
 
 def sandboxed(args, cwd, timeout=10):
