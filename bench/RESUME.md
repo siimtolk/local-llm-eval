@@ -31,7 +31,7 @@ Everything in `bench/NIGHTLY.md` → Rules applies (time, untrusted model files,
    still missing runs the next night. Do not change the command's `--reps`, `--temperature` or
    `--request-extra`: they are the label's own, so the new sections compare with its other numbers.
 4. **Restore production:** as NIGHTLY.md step 7 (`$SERVE stop <model>` with its `--backend`, then
-   `$START_PRODUCTION || $ENSURE_PRODUCTION`; check health and one chat completion).
+   `$START_PRODUCTION || $ENSURE_PRODUCTION`; check health and one chat completion with `"model": "$PRODUCTION_MODEL_ID"`, not `$PRODUCTION_MODEL`).
 5. **Write it up** in `$EVAL/JOURNAL.md`, in the label's existing section (do not start a new one): a line
    `**Resumed <date>:**` with the setup if it differed, a row per new section in its per-section table
    (passed, failed cases) and, for the extra sections, production's numbers from `$RESULTS/$BASELINE.json`

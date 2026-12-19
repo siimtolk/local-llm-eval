@@ -109,7 +109,7 @@ $EXPERIMENTS set <id> failed '<one-sentence reason>'   # when the variant could 
 6. **Restore production:** stop the variant (capy production: `kill -- -<PID>` of the variant script's process group; check with `nvidia-smi` that the GPUs are free; llama.cpp
    production: `$SERVE stop exp-<id>`, plus `--backend <variant.backend>`), then
    `$START_PRODUCTION || $ENSURE_PRODUCTION`. Check that `curl -s $PRODUCTION_URL/health` shows ok
-   and that one chat completion answers, before going on.
+   and that one chat completion answers (send `"model": "$PRODUCTION_MODEL_ID"`, not `$PRODUCTION_MODEL`, which is only the config and secrets folder name), before going on.
 7. **Record:** `$EXPERIMENTS record <id> exp-<id>`. It puts the metrics of `$RESULTS/exp-<id>.json`
    next to `$RESULTS/$BASELINE.json`'s (variant, baseline, delta, ratio) and stores `done`, or
    `failed` (e.g. "baseline suite differs"); keep its one-line output. Do not rerun the suite to get

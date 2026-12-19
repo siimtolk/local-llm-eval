@@ -99,7 +99,7 @@ not fit in VRAM is `skipped`.
    missing and that they run the next night (`$RESUME missing <label>` lists them).
 7. **Restore production:** `$SERVE stop <model>`, then
    `$START_PRODUCTION || $ENSURE_PRODUCTION`. Check that `curl -s $PRODUCTION_URL/health`
-   shows ok and that one chat completion answers, before going on.
+   shows ok and that one chat completion answers (send `"model": "$PRODUCTION_MODEL_ID"`, not `$PRODUCTION_MODEL`, which is only the config and secrets folder name), before going on.
 8. **Compare** `$RESULTS/<label>.json` (and `_nothink`) with production's results on the same
    suite: `$RESULTS/$BASELINE.json` and `$RESULTS/${BASELINE}_nothink.json`. Check that `suite`
    matches; older results (45 cases, 135 runs) are not comparable. Production on this suite
