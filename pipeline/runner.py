@@ -171,9 +171,10 @@ def weights_ready(e):
     if not candidates.MODEL_NAME.fullmatch(model) or not d.is_dir():
         return False
     conf = config.serving() / config.get("paths", "model_configs", "models.d") / f"{model}.conf.sh"
-    quant = re.search(r'^QUANT_FILE="\$\{QUANT_FILE:-([^}"/]+)\}"', conf.read_text(), re.M) if conf.exists() else None
-    if quant:
-        return (d / quant.group(1)).is_file()
+    quant = re.search(r'^QUANT_FILE="\$\{QUANT_FILE:-([^}"]+)\}"', conf.read_text(), re.M) if conf.exists() else None
+    if quant:  # may sit in a subfolder (gguf/x.gguf); never above the model folder
+        rel = Path(quant.group(1))
+        return not rel.is_absolute() and ".." not in rel.parts and (d / rel).is_file()
     return any(p.is_file() and not p.name.startswith(".") for p in d.iterdir())
 
 
