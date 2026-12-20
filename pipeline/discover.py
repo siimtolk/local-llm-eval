@@ -5,7 +5,7 @@ Looks for new open-weight language models, and new uncensored (abliterated, here
 versions of existing ones ([huggingface] search_words and trusted_publishers), that would run on
 this machine ([machine]) and could replace the production model. Keeps only what fits the
 hardware, drops what was already reported or tried, and builds the judge's input: the candidates
-with model-card excerpts and r/LocalLLaMA reactions, for the judge (judge.py, stage 2) to decide
+with model-card excerpts, for the judge (judge.py, stage 2) to decide
 in a single turn. When nothing new fits, the judge is not needed: judge.py posts a short
 "nothing new" message (what was excluded and the closest misses).
 
@@ -17,7 +17,6 @@ Usage: discover.py [--dry-run]   prints the judge input; --dry-run leaves the st
 import json
 import re
 import sys
-import xml.etree.ElementTree as ET
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -27,7 +26,7 @@ from urllib.parse import quote
 import config
 import params
 from short_links import link_lines
-from web import ATOM, clean, community, get, parse_date
+from web import clean, get, parse_date
 
 PRODUCTION = config.get("production", "description")
 HARDWARE = config.get("machine", "description")
@@ -46,7 +45,6 @@ QUERIES = {
        for a in config.get("huggingface", "trusted_publishers", [])},
 }
 README_URL = "https://huggingface.co/{}/raw/main/README.md"
-REDDIT_URL = "https://www.reddit.com/r/LocalLLaMA/top/.rss?t=day"
 
 TEXT_PIPELINES = {"text-generation", "image-text-to-text", None}
 UNCENSORED = re.compile(r"uncensored|abliterat|heretic|hauhau|derestrict|unalign|dealign", re.I)
@@ -62,9 +60,6 @@ MAX_AGE_DAYS = 30
 FIRST_RUN_DAYS = 7
 MAX_CANDIDATES = 8
 README_CHARS = 700
-REDDIT_POSTS = 6
-REDDIT_THREADS = 2  # each one costs about a minute of waiting
-REDDIT_MATCH = re.compile(r"\b\d+(\.\d+)?B\b|uncensored|abliterat|heretic|gguf|release|quant", re.I)
 SEEN_KEEP_DAYS = 120
 
 
@@ -124,17 +119,37 @@ def readme(model_id):
     text = re.sub(r"[#*`|>_~-]{2,}|^\s*[#>|-]+", " ", text, flags=re.M)
     return clean(text, README_CHARS)
 
+HN_URL = "https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=15&query={}&numericFilters=created_at_i>{},points>=30"
+HN_QUERIES = ["open weights model", "GGUF", "Qwen", "abliterated"]
+GH_RELEASES = ["vllm-project/vllm"]  # llama.cpp tags a build every hour: too noisy
+NEWS_DAYS = 3
+NEWS_MAX = 12
 
-def reddit_posts():
-    root = ET.fromstring(get(REDDIT_URL))
-    out = []
-    for e in root.iter(f"{ATOM}entry"):
-        title = clean(e.findtext(f"{ATOM}title"))
-        link = next((l.get("href") for l in e.findall(f"{ATOM}link")), None)
-        if title and link and REDDIT_MATCH.search(title):
-            out.append({"title": title, "link": link, "summary": clean(e.findtext(f"{ATOM}content"))})
-    return out[:REDDIT_POSTS]
 
+def news_items():
+    """Recent Hacker News stories and engine releases: community context for the judge (replaces the Reddit feed)."""
+    since = int((datetime.now(timezone.utc) - timedelta(days=NEWS_DAYS)).timestamp())
+    items, seen_links = [], set()
+    for q in HN_QUERIES:
+        try:
+            for h in json.loads(get(HN_URL.format(quote(q), since))).get("hits", []):
+                link = f"https://news.ycombinator.com/item?id={h['objectID']}"
+                if link not in seen_links and h.get("title"):
+                    seen_links.add(link)
+                    items.append({"title": clean(h["title"]), "link": link, "note": f"Hacker News, {h.get('points', 0)} points"})
+        except Exception as exc:
+            print(f"discover: Hacker News '{q}' failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+    items.sort(key=lambda i: -int(re.search(r"(\d+) points", i["note"]).group(1)))
+    items = items[:NEWS_MAX]
+    for repo in GH_RELEASES:
+        try:
+            for r in json.loads(get(f"https://api.github.com/repos/{repo}/releases?per_page=3")):
+                if (parse_date(r.get("published_at")) or datetime.min.replace(tzinfo=timezone.utc)) >= datetime.now(timezone.utc) - timedelta(days=NEWS_DAYS):
+                    items.append({"title": f"{repo} {r.get('name') or r.get('tag_name')}", "link": r["html_url"],
+                                  "note": "engine release: " + clean(r.get("body") or "", 160)})
+        except Exception as exc:
+            print(f"discover: GitHub {repo} failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+    return items
 
 
 def profile_block():
@@ -205,20 +220,11 @@ def build(dry=False):
     batch.sort(key=lambda c: (not c["uncensored"], -c["likes"]))
     batch = batch[:MAX_CANDIDATES]
 
-    posts = []
     if batch:
         with ThreadPoolExecutor(8) as pool:
             for c, text in zip(batch, pool.map(readme, [c["id"] for c in batch])):
                 c["card"] = text
-        try:
-            # Threads about a candidate get their comments fetched first.
-            words = {w for c in batch for w in re.split(r"[/_.-]", c["id"].lower()) if len(w) > 3}
-            posts = sorted(reddit_posts(), key=lambda p: -len(words & set(re.split(r"[\s/_.-]", p["title"].lower()))))
-            for post in posts[:REDDIT_THREADS]:
-                community(post)
-        except Exception as exc:
-            print(f"discover: r/LocalLLaMA failed: {type(exc).__name__}: {exc}", file=sys.stderr)
-
+    news = news_items() if batch else []
     cutoff = (now - timedelta(days=SEEN_KEEP_DAYS)).date().isoformat()
     state["seen"] = {k: d for k, d in seen.items() if d >= cutoff}
     if batch:
@@ -251,16 +257,10 @@ def build(dry=False):
             lines.append(f"model card excerpt: {c['card']}")
         lines.append(f"link: {links['https://huggingface.co/' + c['id']]}")
         emit("\n".join(lines))
-    if posts:
-        emit("\n\nr/LocalLLaMA TODAY (community context; may or may not be about the candidates):")
-        for post in posts:
-            lines = [f"\n- {post['title']}"]
-            if post["summary"]:
-                lines.append(f"  summary: {post['summary']}")
-            lines.append(f"  link: {post['link']}")
-            for text in (post.get("community") or {}).get("comments", []):
-                lines.append(f'  comment: "{text}"')
-            emit("\n".join(lines))
+    if news:
+        emit("\n\nNEWS (Hacker News and engine releases of the last days; may or may not be about the candidates):")
+        for n in news:
+            emit(f"\n- {n['title']}\n  {n['note']}\n  link: {n['link']}")
     emit(f"\n\nEXCLUDED (copy as the brief's last lines, as-is):\n{summary}")
     if profile := profile_block():
         emit("\n\n" + profile)
