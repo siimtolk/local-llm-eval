@@ -15,7 +15,7 @@ jobs 4-5 queue config/build experiments that the model test then runs with the G
   6 regression    bench subset against production, compared with the previous run
   7 tender-deep   riigihanked tenders read in full, bid feasibility for a solo new OÜ
   8 idea-mining   ranked ideas from the wiki, briefs, scouts and the other jobs' output
-  9 trend-synth   a week of Reddit / HN / GitHub items synthesised into themes and actions
+  9 trend-synth   a week of HN / GitHub items synthesised into themes and actions
 
 Full reports go to <wiki>/raw/night-queue/; a short summary goes to the wiki inbox and (07:12, `brief`)
 to the usual chat. Nothing here edits code, tickets or production.
