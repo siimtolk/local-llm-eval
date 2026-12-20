@@ -59,11 +59,20 @@ if [ "${1:-}" != "--all" ] && [ -f tools/fixture_users.txt ]; then
     fi
 fi
 
+# Known fictional phone numbers (tools/fixture_phones.txt) are ignored, so a model's made-up contacts
+# do not block a commit. Any other number still blocks.
+phone_sed=(-e 's#^$#&#')
+if [ -f tools/fixture_phones.txt ]; then
+    while IFS= read -r num; do
+        [ -n "$num" ] && [ "${num:0:1}" != "#" ] && phone_sed+=(-e "s#\\${num}([^0-9]|\$)#PHONE\\1#g")
+    done < tools/fixture_phones.txt
+fi
+
 found=0
 for f in "${files[@]}"; do
     [ -f "$f" ] || continue
     case "$f" in local.toml|local.toml.*|.leak-patterns.local) echo "leak-check: $f must stay untracked" >&2; found=1; continue ;; esac
-    if hits="$(show "$f" | sed -e 's#/home/user\b#/HOMEUSER#g' -e 's#/[h]ome/r[y]an/#/HOMEUSER/#g' | grep -nIE -- "$regex" | cut -c1-200)" && [ -n "$hits" ]; then
+    if hits="$(show "$f" | sed -E "${phone_sed[@]}" | sed -e 's#/home/user\b#/HOMEUSER#g' -e 's#/[h]ome/r[y]an/#/HOMEUSER/#g' | grep -nIE -- "$regex" | cut -c1-200)" && [ -n "$hits" ]; then
         while IFS= read -r h; do echo "leak-check: $f:$h" >&2; done <<<"$hits"
         found=1
     fi

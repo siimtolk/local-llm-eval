@@ -53,6 +53,18 @@ Per section: tools 42/42, agent 45/48, reason 30/30, extract 12/15 (release_name
 
 Per section: tools 42/42, agent 45/48 (fix_bug, follow_up), reason 30/30, extract 12/15 (release_name), code 17/24 (clean_title, eval_expr, next_cron, roman, semver_sort; 2 out of tokens), hard 47/48 (long_log_lookup), instruct 18/21 (brief_layout, word_limit), judge 18/18, estonian 38/45. Extra: robust 66/72, longagent 18/21, estonian_free 25/39. Not reached: replay, cron_replay, ctx, coding, deploy.
 
+**Resumed 2026-12-20:** served the same way (same config, Q4_K_M file, llama.cpp-next, port 8085); ran `--only replay,cron_replay,ctx,coding,deploy --reps 3` (10729 s, replay resumed from 67 checkpointed requests). Production's numbers are from `exp-20261207-capy-v0172-dflash2-budget-3000.json`.
+
+| section | candidate | production | failed cases (candidate) |
+|---|---|---|---|
+| replay | 93/180 (6 out of tokens) | 119/180 | 40 cases, mostly `*_terminal`, also patch, web_extract, web_search, skill_view, final |
+| cron_replay | 12/36 (18 out of tokens) | 29/36 | both runs of conversation-starters, hn-brief, local-models, procurement-brief, tech-brief |
+| ctx | 30/45 | 40/45 | ask_first, cron_weekdays, remembered_pref, three_tools, torrent_pick, two_tools |
+| coding | 23/27 | 25/27 | cd_race, cd_timezone |
+| deploy | 20/21 | 21/21 | dp_systemd |
+
+Nothing is still missing (`resume.py missing`: nothing missing).
+
 **Observations:**
 - The thinking-off template switch appears to work (short answers, ~1 s median per case).
 - Speed figures come from the client timer (`speed_method: client`).
