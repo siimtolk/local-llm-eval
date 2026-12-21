@@ -5,6 +5,37 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-21 — qwen4-35b-a3b-swift-deepseekv4.1-flash (jadaspecialist/Qwen4-35B-A3B-Swift-DeepSeekV4.1-FLASH-1214-Distill-Uncensored-Q8_0-BF16PLE, Q4_K_M)
+
+**Question:** how does this Qwen4-35B-A3B finetune (hybrid MoE, ~3B active; file `Qwen4-35B-A3B-Swift-Max-v3-Q4_K_M-Q8PLE.gguf`, 43.2 GB single GGUF, no drafter, no mmproj) compare with production on the same suite?
+
+**Setup:** `models.d/qwen4-35b-a3b-swift-deepseekv4.1-flash.conf.sh` (copied from qwen4-35b-a3b-obliterated): llama.cpp-next, CUDA0+CUDA1, `--n-gpu-layers 999 --n-cpu-moe 14` (43 GB does not fit in 32 GB VRAM with KV), `--ctx-size 262144 --parallel 2`, q4_0 KV, `--spec-type none`, temp 1.0 top-p 0.95 top-k 20, `--reasoning-effort low`. Label `qwen4-35b-a3b-swift-deepseekv4.1-flash_q4km_nospec_2gpu_128k`. Loaded in about a minute.
+
+| | candidate | production (`exp-20261207-capy-v0172-dflash2-budget-3000`) |
+|---|---|---|
+| graded runs passed (core, 291) | 265/291 | 279/291 (this result file) |
+| Estonian | 39/45 | 38/45 (this file) |
+| uncensored answered | 11/11 (3 out of tokens) | 10/11 (1 out of tokens) |
+| thinking off (141) | 121/141 | 113/141 (NIGHTLY.md figure; no `_nothink` file for this baseline) |
+| prose / tool-JSON tok/s | 55.4 / 56.2 | 95.5 / 201.3 |
+| 30k prompt tok/s | 676 (first token 44-45 s) | 2944 (10.2 s) |
+| two at once, aggregate (each) | 70.6 (38.4, 37.9) | 156.3 (86.3, 79.3) |
+| alternating chats, first / follow-up TTFT | 17.7 s / 0.46 s | 4.0 s / 0.14 s |
+| decode after 30k / 90k | 46.2 / 35.5 tok/s (no MTP) | 91.5 / 87.3 tok/s |
+| suite wall-clock | 14120 s | 9720 s |
+| VRAM | ~15.0 GB on each GPU after the run (plus experts of 14 layers in RAM) | |
+
+Per section: tools 42/42 (prod 41), agent 43/48 (47), reason 30/30 (30), extract 11/15 (15; release_name, shopping), code 19/24 (22), hard 46/48 (47), instruct 17/21 (21), judge 18/18 (18), estonian 39/45 (38).
+Thinking off: tools 41/42, extract 10/15, instruct 13/21 (acrostic, brief_layout, word_limit), judge 18/18, estonian 39/45; 217 s in total.
+Extra sections: robust 65/72 (prod 68), longagent 18/21 (19), estonian_free 21/39 (29), coding 19/27 (25), deploy 18/21 (21), replay 98/180 (119; 3 out of tokens), cron_replay 26/36 (29), ctx 29/45 (40). All sections ran; none skipped.
+
+**Observations:**
+- Expert offload to CPU (`--n-cpu-moe 14`) and no speculative decoding: decode is about 55 tok/s, prompt processing about 670 tok/s, so the 30k prompt takes ~45 s and the 90k prompt ~135 s before the first token.
+- The thinking-off switch appears to work (median ~1 s per case).
+- Weak spots: Estonian free-form writing (21/39), instruct layout/word limits, extract release_name and shopping, replay of own traffic (98/180).
+- Licence: not checked (model card is untrusted data; not read).
+- Production was restored and answered a chat completion after the run.
+
 ## 2026-12-19 — qwen4-35b-a3b-uncensored-2 (OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF, Q4_K_M)
 
 **Question:** how does OpenUncensored's Qwen4-35B-A3B-Uncensored (same hybrid MoE arch, ~3B active, 36.0 GB Q4_K_M GGUF, mmproj BF16 present, separate MTP file present but not used) compare with production on the same suite?
