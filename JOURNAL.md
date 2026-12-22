@@ -5,6 +5,14 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-23 — nemochonk-nano-95b-a7b-heretic (not run)
+
+Question: how does synthetic0x/NemoChonk-Nano-95B-A7B-Heretic (MXFP4_MOE, 55 GB, ~7B active, built-in MTP) compare with production?
+
+Setup: `models.d/nemochonk-nano-95b-a7b-heretic.conf.sh`, `--n-cpu-moe 14`, two 128k slots, q4_0 KV, `--spec-type draft-mtp`, card sampling (temp 1.0, top-p 1.0, min-p 0.005).
+
+Result: no benchmark. `llama.cpp-next` (b13018, 2026-12-05) fails with `unknown model architecture: 'nemochonk'`; the card needs llama.cpp from after PRs #35028 and #35052. The one allowed rebuild failed: the worktree is a detached HEAD, so `git pull` did nothing, and `cmake --build` stopped with a CMake error in `ggml/src/ggml-cuda/CMakeLists.txt:246` (`ggml_get_flags`); see `logs/llama-next-build.log`. Production restored and answering. Weights and config kept.
+
 ## 2026-12-21 — qwen4-35b-a3b-swift-deepseekv4.1-flash (jadaspecialist/Qwen4-35B-A3B-Swift-DeepSeekV4.1-FLASH-1214-Distill-Uncensored-Q8_0-BF16PLE, Q4_K_M)
 
 **Question:** how does this Qwen4-35B-A3B finetune (hybrid MoE, ~3B active; file `Qwen4-35B-A3B-Swift-Max-v3-Q4_K_M-Q8PLE.gguf`, 43.2 GB single GGUF, no drafter, no mmproj) compare with production on the same suite?
