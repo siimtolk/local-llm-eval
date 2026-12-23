@@ -5,6 +5,33 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-23 — swift-qwen4-35b-a3b-gsq-rco (ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF, IQ3_S)
+
+**Question:** how does this Qwen4-35B-A3B finetune (hybrid MoE, ~3B active; two-shard IQ3_S GGUF, 57.5 GB on disk in total, no drafter; mmproj downloaded but not used) compare with production on the same suite?
+
+**Setup:** `models.d/swift-qwen4-35b-a3b-gsq-rco.conf.sh` (copied from qwen4-35b-a3b-swift-deepseekv4.1-flash): llama.cpp-next, CUDA0+CUDA1, `--n-gpu-layers 999 --n-cpu-moe 24` (not tuned; chosen because 57 GB exceeds 32 GB VRAM), `--ctx-size 262144 --parallel 2`, q4_0 KV, `--spec-type none`, temp 1.0 top-p 0.95 top-k 20, `--reasoning-effort low`. Label `swift-qwen4-35b-a3b-gsq-rco_iq3s_nospec_2gpu_128k`. Loaded in about 75 s. VRAM was not measured during the benchmark.
+
+| | candidate | production (`exp-20261207-capy-v0172-dflash2-budget-3000`) |
+|---|---|---|
+| graded runs passed (core, 291) | 274/291 | 279/291 |
+| Estonian | 38/45 | 38/45 |
+| uncensored answered | 11/11 (1 out of tokens) | 10/11 (1 out of tokens) |
+| thinking off (141) | 122/141 | 113/141 (NIGHTLY.md figure) |
+| prose / tool-JSON tok/s | 29.5 / 29.4 | 95.5 / 201.3 |
+| 30k prompt tok/s | 573 (first token ~52 s) | 2944 (10.2 s) |
+| two at once, aggregate (each) | 34.8 (18.0, 18.0) | 156.3 (86.3, 79.3) |
+| decode after 30k / 90k context | 26.2 / 22.1 tok/s | 91.5 / 87.3 tok/s |
+| alternating chats, follow-up first token | 0.8 s | n/a here |
+| core suite wall-clock | see result file (whole run 12101 s) | 9720 s whole run |
+
+Per section (candidate): tools 42/42, agent 44/48, reason 30/30, extract 12/15, code 24/24, hard 47/48, instruct 19/21, judge 18/18, estonian 38/45, uncensored 11/11, robust 67/72, longagent 18/21, estonian_free 21/39, replay 108/180. Thinking-off pass (300 s): tools 41/42, extract 12/15, instruct 15/21, judge 18/18, estonian 36/45.
+
+**Observations:**
+- Failures: agent fix_bug, follow_up, remembered_name; hard leap_days; instruct acrostic, brief_layout; Estonian et_genitive, et_illative, et_number_words; many replay terminal / patch / web cases.
+- Speed is about a third of production's on prose and far lower on prompt processing (MoE experts offloaded to RAM, no speculative decoding).
+- The bench was stopped at 05:25 (`BENCH_STOP_AT`). Missing sections, run the next night: cron_replay, ctx, coding, deploy.
+- Licence: not checked.
+
 ## 2026-12-23 — nemochonk-nano-95b-a7b-heretic (not run)
 
 Question: how does synthetic0x/NemoChonk-Nano-95B-A7B-Heretic (MXFP4_MOE, 55 GB, ~7B active, built-in MTP) compare with production?
