@@ -90,6 +90,26 @@ def speed(res):
     }
 
 
+COST_AREAS = ("tools", "agent", "reason", "extract", "code", "hard", "instruct", "judge")  # the core graded areas
+
+
+def cost(res):
+    """Efficiency over the core graded cases: output tokens and seconds spent per case that passed, and passed cases per
+    minute. None when a case has no wall/tokens figure (older runs) or nothing passed. A model that answers in fewer tokens
+    or less time scores better here, which tokens per second alone does not show."""
+    ok = tok = wall = 0
+    for area in COST_AREAS:
+        for c in res.get(area) or []:
+            if c.get("tokens") is None or c.get("wall") is None:
+                return {"tokens_per_solved": None, "secs_per_solved": None, "solved_per_min": None}
+            ok += bool(c.get("ok"))
+            tok += c["tokens"]
+            wall += c["wall"]
+    if not ok or not wall:
+        return {"tokens_per_solved": None, "secs_per_solved": None, "solved_per_min": None}
+    return {"tokens_per_solved": round(tok / ok), "secs_per_solved": round(wall / ok, 1), "solved_per_min": round(60 * ok / wall, 1)}
+
+
 SPEC = {"mtp": "MTP drafting", "dflash": "DFlash drafting", "nospec": "no drafting"}
 
 
@@ -260,7 +280,7 @@ def collect(results_dir, baseline, confs_dir=None, engine_titles=None, extras_fo
             "nothink": nothink,
             **more,
             "minutes": round(res["total_seconds"] / 60, 1) if res.get("total_seconds") else None,
-            **sp,
+            **sp, **cost(res),
         })
     best = {}
     for m in out:  # production's baseline stands for its setup, otherwise the latest start
