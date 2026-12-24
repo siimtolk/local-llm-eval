@@ -29,7 +29,15 @@ Per section (candidate): tools 42/42, agent 44/48, reason 30/30, extract 12/15, 
 **Observations:**
 - Failures: agent fix_bug, follow_up, remembered_name; hard leap_days; instruct acrostic, brief_layout; Estonian et_genitive, et_illative, et_number_words; many replay terminal / patch / web cases.
 - Speed is about a third of production's on prose and far lower on prompt processing (MoE experts offloaded to RAM, no speculative decoding).
-- The bench was stopped at 05:25 (`BENCH_STOP_AT`). Missing sections, run the next night: cron_replay, ctx, coding, deploy.
+- The bench was stopped at 05:25 (`BENCH_STOP_AT`). Missing sections, run the next night: cron_replay, ctx, coding, deploy. (earlier note; superseded by the line below)
+- **Resumed 2026-12-24:** same config and llama.cpp-next build, served as before (about 1 h 05 min of benchmark time before 05:25 was not needed: the run finished at 03:07, 19060 s total in the result file). Missing sections cron_replay, ctx, coding, deploy now done; nothing missing (`resume.py missing`).
+
+| section | candidate | production |
+|---|---|---|
+| cron_replay | 29/36 (failed conversation-starters_1/_2, hn-brief_1, tech-brief_2, yt-scout_2; 1 out of tokens) | 29/36 |
+| ctx | 33/45 (failed ctx_cron_weekdays, follow_up, remembered_pref, three_tools, torrent_pick, two_tools) | 40/45 |
+| coding | 22/27 (failed cd_race, cd_refactor, cd_retry_client, cd_timezone) | 25/27 |
+| deploy | 17/21 (failed dp_dockerfile, dp_env_file, dp_systemd) | 21/21 |
 - Licence: not checked.
 
 ## 2026-12-23 — nemochonk-nano-95b-a7b-heretic (not run)
