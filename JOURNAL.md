@@ -5,6 +5,33 @@ the numbers behind every table are in `results/<label>.json`, summarised in the 
 Imported from the serving repo's README on 2026-10-22. "The assistant" is the owner's everyday
 chat assistant that uses the production model; `bin/...` paths refer to the serving repo.
 
+## 2026-12-24 — muse-glimmer-1.5-30b-chips-abliterated (Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-GGUF, UD-IQ4_XS)
+
+**Question:** how does this dense ~30B Muse Glimmer 1.5 abliterated build compare with production on the same suite?
+
+**Setup:** `models.d/muse-glimmer-1.5-30b-chips-abliterated.conf.sh` (copied from muse-glimmer-30b-abliterated-2, without drafter and projector: none downloaded): llama.cpp-next, CUDA0+CUDA1, `--n-gpu-layers 999 --ctx-size 262144 --parallel 2`, q4_0 KV, no speculative decoding, temp 1.0 top-p 0.95 top-k 64, `--reasoning-effort low`. File 15.7 GB. Label `muse-glimmer-1.5-30b-chips-abliterated_iq4xs_nospec_2gpu_128k`. Loaded in about 1 min. VRAM about 15 GB per GPU (nvidia-smi after the run, server just stopped, so approximate).
+
+**Incomplete:** the thinking-off pass finished (all 5 sections). The full-suite pass was stopped at 05:25 after speed, tools, agent, reason and extract. Missing, to run the next night: code, hard, instruct, judge, estonian, uncensored, robust, longagent, estonian_free, replay, cron_replay, ctx, coding, deploy. So the core totals (291) and uncensored are not available.
+
+| | candidate | production (`exp-20261207-capy-v0172-dflash2-budget-3000`) |
+|---|---|---|
+| thinking off (141 runs, all sections) | 131/141 | 113/141 (NIGHTLY.md figure) |
+| thinking-off Estonian | 43/45 | n/a here |
+| tools (default reasoning) | 40/42 | 41/42 |
+| agent | 47/48 | 47/48 |
+| reason | 30/30 | 30/30 |
+| extract | 15/15 | 15/15 |
+| prose / tool-JSON tok/s | 26.1 / 26.2 | 96.7 / 204.6 |
+| 30k prompt tok/s | 1947 (first token 10.6 s) | 2933 |
+| two at once, aggregate (each) | 49.1 (24.9, 24.9) | 156.3 |
+| alternating chats, follow-up first token | 0.4 s (first turn 5.4 s) | 0.14 s |
+| decode after 30k / 90k context | 24.1 / 21.3 tok/s | 91.5 / 87.3 tok/s |
+| wall-clock, tools+agent+reason+extract | 1407 s | 403 s |
+
+**Thinking-off pass per section:** tools 40/42 (failed no_tool_fact, two_tools), extract 15/15, instruct 15/21 (4 out of tokens; failed acrostic, brief_layout, word_limit), judge 18/18, estonian 43/45 (1 out of tokens; failed et_genitive, et_number_words). Total 6243 s. The model's output tokens in this pass (about 158k) show it still reasons with thinking off, so the switch is probably ignored by the template.
+
+**Observations:** default-reasoning tools failures: no_tool_fact, typos; agent failure: remembered_pref. No drafter, so decode is plain dense speed (about 26 tok/s). Licence not checked (no card read).
+
 ## 2026-12-23 — swift-qwen4-35b-a3b-gsq-rco (ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF, IQ3_S)
 
 **Question:** how does this Qwen4-35B-A3B finetune (hybrid MoE, ~3B active; two-shard IQ3_S GGUF, 57.5 GB on disk in total, no drafter; mmproj downloaded but not used) compare with production on the same suite?
