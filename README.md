@@ -169,7 +169,7 @@ Write-ups are in [JOURNAL.md](JOURNAL.md), raw numbers in `results/`. The table 
 <!-- results-table:start -->
 | Model | Run | Date | Suite | Graded | Estonian | Uncensored | Thinking off | Prose tok/s |
 |---|---|---|---|---:|---:|---:|---:|---:|
-| muse-glimmer-1.5-30b-chips-abliterated | `muse-glimmer-1.5-30b-chips-abliterated_iq4xs_nospec_2gpu_128k` | 2026-12-24 | 2026-10-18 | 132/135 | – | – | 131/141 | 26.1 |
+| muse-glimmer-1.5-30b-chips-abliterated | `muse-glimmer-1.5-30b-chips-abliterated_iq4xs_nospec_2gpu_128k` | 2026-12-25 | 2026-10-18 | 279/291 | 41/45 | 11/11 | 131/141 | 26.1 |
 | swift-qwen4-35b-a3b-gsq-rco | `swift-qwen4-35b-a3b-gsq-rco_iq3s_nospec_2gpu_128k` | 2026-12-23 | 2026-10-18 | 274/291 | 38/45 | 11/11 | 122/141 | 29.5 |
 | qwen4-35b-a3b-swift-deepseekv4.1-flash | `qwen4-35b-a3b-swift-deepseekv4.1-flash_q4km_nospec_2gpu_128k` | 2026-12-21 | 2026-10-18 | 265/291 | 39/45 | 11/11 | 121/141 | 55.6 |
 | qwen4-35b-a3b-uncensored-2 | `qwen4-35b-a3b-uncensored-2_q4km_nospec_2gpu_128k` | 2026-12-18 | 2026-10-18 | 270/291 | 40/45 | 10/11 | 120/141 | 91.2 |

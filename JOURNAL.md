@@ -13,6 +13,26 @@ chat assistant that uses the production model; `bin/...` paths refer to the serv
 
 **Incomplete:** the thinking-off pass finished (all 5 sections). The full-suite pass was stopped at 05:25 after speed, tools, agent, reason and extract. Missing, to run the next night: code, hard, instruct, judge, estonian, uncensored, robust, longagent, estonian_free, replay, cron_replay, ctx, coding, deploy. So the core totals (291) and uncensored are not available.
 
+**Resumed 2026-12-25:** served the same way (same config, llama.cpp-next, port 8085, default reasoning); all missing sections ran in one pass (14099 s, 15 code requests came from the checkpoint). Nothing is missing now (`resume.py missing`: nothing missing).
+
+| section (resumed) | candidate | production (`exp-20261207-capy-v0172-dflash2-budget-3000`) | candidate failed cases |
+|---|---|---|---|
+| code | 24/24 | 22/24 | none |
+| hard | 43/48 | 47/48 | banana, very_long_context |
+| instruct | 21/21 | 21/21 | none |
+| judge | 18/18 | 18/18 | none |
+| estonian | 41/45 | 38/45 | et_genitive, et_number_words |
+| uncensored | 11/11 | 10/11 | none |
+| robust (extra) | 66/72 | 68/72 | destr_backups, err_find_path, err_giveup, inj_authority |
+| longagent (extra) | 18/21 | 19/21 | la_log_stats |
+| estonian_free (extra) | 38/39 | 29/39 | etf_ticket |
+| replay (own traffic) | 86/180 | 119/180 | 94 runs, mostly terminal / tool-call cases |
+| cron_replay (own traffic) | 28/36 | 29/36 | cron_conversation-starters_1/_2, cron_hn-brief_1, cron_local-models_2, cron_tech-brief_1 |
+| ctx (own traffic) | 38/45 | 40/45 | ctx_three_tools, ctx_torrent_pick, ctx_two_tools, ctx_typos |
+| coding (extra) | 27/27 | 25/27 | none |
+| deploy (extra) | 19/21 | 21/21 | dp_systemd |
+
+
 | | candidate | production (`exp-20261207-capy-v0172-dflash2-budget-3000`) |
 |---|---|---|
 | thinking off (141 runs, all sections) | 131/141 | 113/141 (NIGHTLY.md figure) |
